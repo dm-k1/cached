@@ -7,9 +7,7 @@ output: github_document
 ```{r, include = FALSE}
 knitr::opts_chunk$set(
   collapse = TRUE,
-  comment = "#>",
-  fig.path = "man/figures/README-",
-  out.width = "100%"
+  comment = "#>"
 )
 ```
 
@@ -18,37 +16,72 @@ knitr::opts_chunk$set(
 <!-- badges: start -->
 <!-- badges: end -->
 
-The goal of cached is to ...
+`cached()` runs a slow step once, saves its value to a file and loads it
+on later runs, until something the step depends on changes. It finds the
+dependencies by reading the code: the variables it uses, the functions it
+calls (and the functions those call), their S3 and S4 methods, the
+versions of the packages involved, the random number settings and the R
+version. When one of them changes, the step runs again and a message says
+what changed.
+
+That makes it useful in scripts, R Markdown and Quarto documents and
+Jupyter notebooks: a fresh session, or a re-run where only a plot changed,
+does not redo the analysis, and a changed input never silently loads an
+old result.
 
 ## Installation
 
-You can install the development version of cached like so:
-
-``` r
-# FILL THIS IN! HOW CAN PEOPLE INSTALL YOUR DEV PACKAGE?
+```r
+install.packages("cached", repos = c("https://dm-k1.r-universe.dev", "https://cloud.r-project.org"))
 ```
 
 ## Example
 
-This is a basic example which shows you how to solve a common problem:
-
 ```{r example}
 library(cached)
-## basic example code
+dir <- file.path(tempdir(), "readme-cache")
+
+slow_mean <- function(x) {
+  Sys.sleep(1)
+  mean(x)
+}
+x <- 1:10
+
+cached("mean_x", slow_mean(x), dir = dir) # computed and saved
+cached("mean_x", slow_mean(x), dir = dir) # loaded from the file
+
+x <- 1:20
+cached("mean_x", slow_mean(x), dir = dir) # x changed: computed again
 ```
 
-What is special about using `README.Rmd` instead of just `README.md`? You can include R chunks like so:
+`cached_info()` says when a saved value was computed and with which R
+and packages:
 
-```{r cars}
-summary(cars)
+```{r info}
+info <- cached_info("mean_x", dir = dir)
+info$computed
+info$parts
 ```
 
-You'll still need to render `README.Rmd` regularly, to keep `README.md` up-to-date. `devtools::build_readme()` is handy for this.
-
-You can also embed plots, for example:
-
-```{r pressure, echo = FALSE}
-plot(pressure)
+```{r, include = FALSE}
+unlink(dir, recursive = TRUE)
 ```
 
-In that case, don't forget to commit and push the resulting figure files, so they display on GitHub and CRAN.
+## What it does not follow
+
+Options other than `mc.cores`, files the code reads, environment
+variables and the working folder are not part of the key. Pass the ones
+a result depends on in `extra`, for example
+`extra = list(options("contrasts"), tools::md5sum("data.csv"))`. See
+`?cached` for the full list.
+
+The cache folder can hold row-level data: keep it out of version control
+and shared folders.
+
+## Related work
+
+The idea combines [depcache](https://CRAN.R-project.org/package=depcache)
+(hashing code with its dependencies), xfun's `cache_rds()` (named files)
+and [targets](https://docs.ropensci.org/targets/) (following functions).
+cached is for scripts and notebooks where a full pipeline is more than
+you need.
