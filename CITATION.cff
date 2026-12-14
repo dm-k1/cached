@@ -18,12 +18,12 @@ abstract: 'Runs a block of code once and saves its value to a file. Later calls 
 authors:
 - family-names: Kloppenburg
   given-names: D.M.
-  email: 192165061+dm-k1@users.noreply.github.com
+  email: dm.kloppenburg@outlook.com
 repository-code: https://github.com/dm-k1/cached
 url: https://dm-k1.github.io/cached/
 date-released: '2026-12-14'
 contact:
 - family-names: Kloppenburg
   given-names: D.M.
-  email: 192165061+dm-k1@users.noreply.github.com
+  email: dm.kloppenburg@outlook.com
 

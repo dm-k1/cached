@@ -17,11 +17,11 @@ Useful links:
 
 }
 \author{
-\strong{Maintainer}: D.M. Kloppenburg \email{192165061+dm-k1@users.noreply.github.com}
+\strong{Maintainer}: D.M. Kloppenburg \email{dm.kloppenburg@outlook.com}
 
 Authors:
 \itemize{
-  \item D.M. Kloppenburg \email{192165061+dm-k1@users.noreply.github.com}
+  \item D.M. Kloppenburg \email{dm.kloppenburg@outlook.com}
 }
 
 }
