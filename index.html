@@ -37,6 +37,7 @@
 <li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="search.json">
 </form></li>
+<li class="nav-item"><a class="external-link nav-link" href="https://dm-k1.r-universe.dev">My packages</a></li>
 <li class="nav-item"><a class="external-link nav-link" href="https://github.com/dm-k1/cached/" aria-label="GitHub"><span class="fa fab fa-github fa-lg"></span></a></li>
       </ul>
 </div>
@@ -49,7 +50,7 @@
 <div class="page-header"><h1 id="cached">cached<a class="anchor" aria-label="anchor" href="#cached"></a>
 </h1></div>
 <!-- badges: start -->
-<!-- badges: end -->
+
 <p><code><a href="reference/cached.html">cached()</a></code> runs a slow step once, saves its value to a file and loads it on later runs, until something the step depends on changes. It finds the dependencies by reading the code: the variables it uses, the functions it calls (and the functions those call), their S3 and S4 methods, the versions of the packages involved, the random number settings and the R version. When one of them changes, the step runs again and a message says what changed.</p>
 <p>That makes it useful in scripts, R Markdown and Quarto documents and Jupyter notebooks: a fresh session, or a re-run where only a plot changed, does not redo the analysis, and a changed input never silently loads an old result.</p>
 <div class="section level2">
@@ -75,7 +76,7 @@
 <span><span class="co">#&gt; mean_x: computed (took 1 secs).</span></span>
 <span><span class="co">#&gt; [1] 5.5</span></span>
 <span><span class="fu"><a href="reference/cached.html">cached</a></span><span class="op">(</span><span class="st">"mean_x"</span>, <span class="fu">slow_mean</span><span class="op">(</span><span class="va">x</span><span class="op">)</span>, dir <span class="op">=</span> <span class="va">dir</span><span class="op">)</span> <span class="co"># loaded from the file</span></span>
-<span><span class="co">#&gt; mean_x: loaded from cache (computed 2026-12-14 03:49, took 1 secs).</span></span>
+<span><span class="co">#&gt; mean_x: loaded from cache (computed 2026-12-14 04:15, took 1 secs).</span></span>
 <span><span class="co">#&gt; [1] 5.5</span></span>
 <span></span>
 <span><span class="va">x</span> <span class="op">&lt;-</span> <span class="fl">1</span><span class="op">:</span><span class="fl">20</span></span>
@@ -87,7 +88,7 @@
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">info</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/cached_info.html">cached_info</a></span><span class="op">(</span><span class="st">"mean_x"</span>, dir <span class="op">=</span> <span class="va">dir</span><span class="op">)</span></span>
 <span><span class="va">info</span><span class="op">$</span><span class="va">computed</span></span>
-<span><span class="co">#&gt; [1] "2026-12-14 03:49:20 CET"</span></span>
+<span><span class="co">#&gt; [1] "2026-12-14 04:15:07 CET"</span></span>
 <span><span class="va">info</span><span class="op">$</span><span class="va">parts</span></span>
 <span><span class="co">#&gt; [1] "the code"            "settings"            "random number state"</span></span>
 <span><span class="co">#&gt; [4] "slow_mean"           "package base"        "x"                  </span></span>
@@ -103,6 +104,31 @@
 <h2 id="related-work">Related work<a class="anchor" aria-label="anchor" href="#related-work"></a>
 </h2>
 <p>The idea combines <a href="https://CRAN.R-project.org/package=depcache" class="external-link">depcache</a> (hashing code with its dependencies), xfun’s <code>cache_rds()</code> (named files) and <a href="https://docs.ropensci.org/targets/" class="external-link">targets</a> (following functions). cached is for scripts and notebooks where a full pipeline is more than you need.</p>
+</div>
+<div class="section level2">
+<h2 id="citation">Citation<a class="anchor" aria-label="anchor" href="#citation"></a>
+</h2>
+<div class="sourceCode" id="cb4"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a><span class="fu">citation</span>(<span class="st">"cached"</span>)</span>
+<span id="cb4-2"><a href="#cb4-2" tabindex="-1"></a>To cite package <span class="st">'cached'</span> <span class="cf">in</span> publications use<span class="sc">:</span></span>
+<span id="cb4-3"><a href="#cb4-3" tabindex="-1"></a></span>
+<span id="cb4-4"><a href="#cb4-4" tabindex="-1"></a>  Kloppenburg <span class="fu">D</span> (<span class="dv">2026</span>). _cached<span class="sc">:</span> Cache Slow Steps Until Their Code or</span>
+<span id="cb4-5"><a href="#cb4-5" tabindex="-1"></a>  Data Change_. R package version <span class="dv">0</span>.<span class="fl">1.0</span>,</span>
+<span id="cb4-6"><a href="#cb4-6" tabindex="-1"></a>  <span class="sc">&lt;</span>https<span class="sc">:</span><span class="er">//</span>github.com<span class="sc">/</span>dm<span class="sc">-</span>k1<span class="sc">/</span>cached<span class="sc">&gt;</span>.</span>
+<span id="cb4-7"><a href="#cb4-7" tabindex="-1"></a></span>
+<span id="cb4-8"><a href="#cb4-8" tabindex="-1"></a>A BibTeX entry <span class="cf">for</span> LaTeX users is</span>
+<span id="cb4-9"><a href="#cb4-9" tabindex="-1"></a></span>
+<span id="cb4-10"><a href="#cb4-10" tabindex="-1"></a>  <span class="sc">@</span>Manual{,</span>
+<span id="cb4-11"><a href="#cb4-11" tabindex="-1"></a>    title <span class="ot">=</span> {cached<span class="sc">:</span> Cache Slow Steps Until Their Code or Data Change},</span>
+<span id="cb4-12"><a href="#cb4-12" tabindex="-1"></a>    author <span class="ot">=</span> {D.M. Kloppenburg},</span>
+<span id="cb4-13"><a href="#cb4-13" tabindex="-1"></a>    year <span class="ot">=</span> {<span class="dv">2026</span>},</span>
+<span id="cb4-14"><a href="#cb4-14" tabindex="-1"></a>    note <span class="ot">=</span> {R package version <span class="dv">0</span>.<span class="fl">1.0</span>},</span>
+<span id="cb4-15"><a href="#cb4-15" tabindex="-1"></a>    url <span class="ot">=</span> {https<span class="sc">:</span><span class="er">//</span>github.com<span class="sc">/</span>dm<span class="sc">-</span>k1<span class="sc">/</span>cached},</span>
+<span id="cb4-16"><a href="#cb4-16" tabindex="-1"></a>  }</span></code></pre></div>
+</div>
+<div class="section level2">
+<h2 id="ai-statement">AI statement<a class="anchor" aria-label="anchor" href="#ai-statement"></a>
+</h2>
+<p>I used Claude (Claude Code) to help write, test and review the code and the documentation. I checked and tested every change before it was merged.</p>
 </div>
 </div>
   </main><aside class="col-md-3"><div class="links">
@@ -136,7 +162,15 @@
 </ul>
 </div>
 
-
+<div class="dev-status">
+<h2 data-toc-skip>Dev status</h2>
+<ul class="list-unstyled">
+<li><a href="https://github.com/dm-k1/cached/actions/workflows/ci.yaml" class="external-link"><img src="https://github.com/dm-k1/cached/actions/workflows/ci.yaml/badge.svg" alt="CI"></a></li>
+<li><a href="https://app.codecov.io/gh/dm-k1/cached" class="external-link"><img src="https://codecov.io/gh/dm-k1/cached/graph/badge.svg" alt="Codecov test coverage"></a></li>
+<li><a href="https://dm-k1.r-universe.dev/cached" class="external-link"><img src="https://dm-k1.r-universe.dev/cached/badges/version" alt="R-universe version"></a></li>
+<li><a href="https://lifecycle.r-lib.org/articles/stages.html#experimental" class="external-link"><img src="https://img.shields.io/badge/lifecycle-experimental-orange.svg" alt="Lifecycle: experimental"></a></li>
+</ul>
+</div>
 
   </aside>
 </div>
