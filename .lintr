@@ -1,0 +1,20 @@
+# Air handles layout, so purely stylistic linters are off.
+# What's left catches likely bugs: unused objects, T/F, 1:length(x), == NA, ...
+linters: linters_with_defaults(
+    brace_linter = NULL,
+    commas_linter = NULL,
+    commented_code_linter = NULL,
+    function_left_parentheses_linter = NULL,
+    indentation_linter = NULL,
+    infix_spaces_linter = NULL,
+    line_length_linter = NULL,
+    object_length_linter = NULL,
+    paren_body_linter = NULL,
+    quotes_linter = NULL,
+    spaces_inside_linter = NULL,
+    spaces_left_parentheses_linter = NULL,
+    trailing_blank_lines_linter = NULL,
+    trailing_whitespace_linter = NULL,
+    whitespace_linter = NULL
+  )
+encoding: "UTF-8"

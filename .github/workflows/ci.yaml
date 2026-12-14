@@ -1,0 +1,120 @@
+# Runs on every pull request and every push to main. It works out which
+# checks the changed files need, runs only those, and ends in one job,
+# ci-ok, that always reports: that is the check branch protection requires.
+# A check that is not needed is skipped, and a skipped check counts as passed.
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+name: CI
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      r_check: ${{ steps.filter.outputs.r_check }}
+      coverage: ${{ steps.filter.outputs.coverage }}
+      format: ${{ steps.filter.outputs.format }}
+      lint: ${{ steps.filter.outputs.lint }}
+      pkgdown: ${{ steps.filter.outputs.pkgdown }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        with:
+          filters: |
+            r_check:
+              - 'R/**'
+              - 'tests/**'
+              - 'man/**'
+              - 'inst/**'
+              - 'src/**'
+              - 'vignettes/**'
+              - 'DESCRIPTION'
+              - 'NAMESPACE'
+              - '.Rbuildignore'
+              - '.aspell/**'
+              - '.github/workflows/R-CMD-check.yaml'
+              - '.github/workflows/ci.yaml'
+            coverage:
+              - 'R/**'
+              - 'tests/**'
+              - 'src/**'
+              - 'DESCRIPTION'
+              - 'NAMESPACE'
+              - '.github/workflows/test-coverage.yaml'
+              - 'codecov.yml'
+              - '.github/workflows/ci.yaml'
+            format:
+              - '**.R'
+              - 'air.toml'
+              - '.github/workflows/format-check.yaml'
+              - '.github/workflows/ci.yaml'
+            lint:
+              - '**.R'
+              - '**.Rmd'
+              - '.lintr'
+              - 'DESCRIPTION'
+              - '.github/workflows/lint.yaml'
+              - '.github/workflows/ci.yaml'
+            pkgdown:
+              - 'R/**'
+              - 'man/**'
+              - 'vignettes/**'
+              - 'pkgdown/**'
+              - '_pkgdown.yml'
+              - 'DESCRIPTION'
+              - 'README.Rmd'
+              - 'README.md'
+              - 'NEWS.md'
+              - 'LICENSE.md'
+              - '.github/workflows/pkgdown.yaml'
+              - '.github/workflows/ci.yaml'
+
+  R-CMD-check:
+    needs: changes
+    if: needs.changes.outputs.r_check == 'true'
+    uses: ./.github/workflows/R-CMD-check.yaml
+
+  test-coverage:
+    needs: changes
+    if: needs.changes.outputs.coverage == 'true'
+    uses: ./.github/workflows/test-coverage.yaml
+    secrets: inherit
+
+  format-check:
+    needs: changes
+    if: needs.changes.outputs.format == 'true'
+    uses: ./.github/workflows/format-check.yaml
+
+  lint:
+    needs: changes
+    if: needs.changes.outputs.lint == 'true'
+    uses: ./.github/workflows/lint.yaml
+
+  pkgdown:
+    needs: changes
+    if: needs.changes.outputs.pkgdown == 'true'
+    uses: ./.github/workflows/pkgdown.yaml
+    permissions:
+      contents: write   # deploys the site to gh-pages on pushes to main
+
+  ci-ok:
+    needs: [changes, R-CMD-check, test-coverage, format-check, lint, pkgdown]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every needed check passed
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: |
+          echo "::error::A check failed or was cancelled: see the jobs above"
+          exit 1
+      - run: echo "All needed checks passed (skipped ones were not needed)"
