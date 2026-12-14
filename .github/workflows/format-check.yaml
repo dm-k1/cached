@@ -1,0 +1,20 @@
+# Fails if any R file isn't formatted with Air (https://posit-dev.github.io/air/)
+on:
+  # Run by ci.yaml on pull requests and pushes to main, when needed
+  workflow_call:
+
+name: format-check.yaml
+
+permissions:
+  contents: read
+
+jobs:
+  format-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: posit-dev/setup-air@v1
+
+      - name: Check formatting
+        run: air format . --check

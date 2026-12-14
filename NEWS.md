@@ -1,3 +1,7 @@
-# cached (development version)
+# cached 0.1.0
 
-* Initial CRAN submission.
+* First release, moved out of the dmk package. `cached()` runs a block of
+  code once and loads its saved value until something it depends on
+  changes; `cached_info()` shows when, and with which R and packages, a
+  saved value was computed.
+* The cache folder option is now `cached.dir` (it was `dmk.cache_dir`).
