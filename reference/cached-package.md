@@ -20,9 +20,8 @@ Useful links:
 
 ## Author
 
-**Maintainer**: D.M. Kloppenburg
-<192165061+dm-k1@users.noreply.github.com>
+**Maintainer**: D.M. Kloppenburg <dm.kloppenburg@outlook.com>
 
 Authors:
 
-- D.M. Kloppenburg <192165061+dm-k1@users.noreply.github.com>
+- D.M. Kloppenburg <dm.kloppenburg@outlook.com>
