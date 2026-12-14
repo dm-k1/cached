@@ -1,6 +1,7 @@
 Package: cached
 Title: Cache Slow Steps Until Their Code or Data Change
 Version: 0.1.0
+Date: 2026-12-14
 Authors@R: 
     person("D.M.", "Kloppenburg", , "192165061+dm-k1@users.noreply.github.com", role = c("aut", "cre"))
 Description: Runs a block of code once and saves its value to a file.
