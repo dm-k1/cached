@@ -10,3 +10,4 @@
 ^codecov\.yml$
 ^scratch$
 ^cache$
+^CITATION\.cff$

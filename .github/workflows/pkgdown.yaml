@@ -44,4 +44,6 @@ jobs:
         with:
           clean: false
           branch: gh-pages
+          git-config-name: D.M. Kloppenburg
+          git-config-email: 192165061+dm-k1@users.noreply.github.com
           folder: docs

@@ -14,6 +14,10 @@ knitr::opts_chunk$set(
 # cached
 
 <!-- badges: start -->
+[![CI](https://github.com/dm-k1/cached/actions/workflows/ci.yaml/badge.svg)](https://github.com/dm-k1/cached/actions/workflows/ci.yaml)
+[![Codecov test coverage](https://codecov.io/gh/dm-k1/cached/graph/badge.svg)](https://app.codecov.io/gh/dm-k1/cached)
+[![R-universe version](https://dm-k1.r-universe.dev/cached/badges/version)](https://dm-k1.r-universe.dev/cached)
+[![Lifecycle: experimental](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](https://lifecycle.r-lib.org/articles/stages.html#experimental)
 <!-- badges: end -->
 
 `cached()` runs a slow step once, saves its value to a file and loads it
@@ -85,3 +89,14 @@ The idea combines [depcache](https://CRAN.R-project.org/package=depcache)
 and [targets](https://docs.ropensci.org/targets/) (following functions).
 cached is for scripts and notebooks where a full pipeline is more than
 you need.
+
+## Citation
+
+```{r, comment = ""}
+citation("cached")
+```
+
+## AI statement
+
+I used Claude (Claude Code) to help write, test and review the code and the
+documentation. I checked and tested every change before it was merged.
