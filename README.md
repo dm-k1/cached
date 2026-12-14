@@ -5,6 +5,13 @@
 
 <!-- badges: start -->
 
+[![CI](https://github.com/dm-k1/cached/actions/workflows/ci.yaml/badge.svg)](https://github.com/dm-k1/cached/actions/workflows/ci.yaml)
+[![Codecov test
+coverage](https://codecov.io/gh/dm-k1/cached/graph/badge.svg)](https://app.codecov.io/gh/dm-k1/cached)
+[![R-universe
+version](https://dm-k1.r-universe.dev/cached/badges/version)](https://dm-k1.r-universe.dev/cached)
+[![Lifecycle:
+experimental](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](https://lifecycle.r-lib.org/articles/stages.html#experimental)
 <!-- badges: end -->
 
 `cached()` runs a slow step once, saves its value to a file and loads it
@@ -42,7 +49,7 @@ cached("mean_x", slow_mean(x), dir = dir) # computed and saved
 #> mean_x: computed (took 1 secs).
 #> [1] 5.5
 cached("mean_x", slow_mean(x), dir = dir) # loaded from the file
-#> mean_x: loaded from cache (computed 2026-12-14 03:49, took 1 secs).
+#> mean_x: loaded from cache (computed 2026-12-14 04:15, took 1 secs).
 #> [1] 5.5
 
 x <- 1:20
@@ -58,7 +65,7 @@ and packages:
 ``` r
 info <- cached_info("mean_x", dir = dir)
 info$computed
-#> [1] "2026-12-14 03:49:20 CET"
+#> [1] "2026-12-14 04:15:07 CET"
 info$parts
 #> [1] "the code"            "settings"            "random number state"
 #> [4] "slow_mean"           "package base"        "x"                  
@@ -84,3 +91,30 @@ with its dependencies), xfun’s `cache_rds()` (named files) and
 [targets](https://docs.ropensci.org/targets/) (following functions).
 cached is for scripts and notebooks where a full pipeline is more than
 you need.
+
+## Citation
+
+``` r
+citation("cached")
+To cite package 'cached' in publications use:
+
+  Kloppenburg D (2026). _cached: Cache Slow Steps Until Their Code or
+  Data Change_. R package version 0.1.0,
+  <https://github.com/dm-k1/cached>.
+
+A BibTeX entry for LaTeX users is
+
+  @Manual{,
+    title = {cached: Cache Slow Steps Until Their Code or Data Change},
+    author = {D.M. Kloppenburg},
+    year = {2026},
+    note = {R package version 0.1.0},
+    url = {https://github.com/dm-k1/cached},
+  }
+```
+
+## AI statement
+
+I used Claude (Claude Code) to help write, test and review the code and
+the documentation. I checked and tested every change before it was
+merged.

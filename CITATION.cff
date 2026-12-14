@@ -1,0 +1,29 @@
+# ------------------------------------------------
+# CITATION.cff file created with {cffr} R package
+# See also: https://docs.ropensci.org/cffr/
+# ------------------------------------------------
+ 
+cff-version: 1.2.0
+message: 'To cite package "cached" in publications use:'
+type: software
+license: MIT
+title: 'cached: Cache Slow Steps Until Their Code or Data Change'
+version: 0.1.0
+abstract: 'Runs a block of code once and saves its value to a file. Later calls load
+  the value instead, until something the code depends on changes: the code itself,
+  the variables it uses, the functions it calls (and their S3 and S4 methods), the
+  versions of the packages it uses, the random number settings or the R version. Dependencies
+  are found by reading the code, as in the ''targets'' package, so a fresh R session
+  or a notebook cell does not rerun a slow analysis.'
+authors:
+- family-names: Kloppenburg
+  given-names: D.M.
+  email: 192165061+dm-k1@users.noreply.github.com
+repository-code: https://github.com/dm-k1/cached
+url: https://dm-k1.github.io/cached/
+date-released: '2026-12-14'
+contact:
+- family-names: Kloppenburg
+  given-names: D.M.
+  email: 192165061+dm-k1@users.noreply.github.com
+
