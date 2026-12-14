@@ -1,0 +1,84 @@
+# cached
+
+[`cached()`](https://dm-k1.github.io/cached/reference/cached.md) runs a
+slow step once, saves its value to a file and loads it on later runs,
+until something the step depends on changes. It finds the dependencies
+by reading the code: the variables it uses, the functions it calls (and
+the functions those call), their S3 and S4 methods, the versions of the
+packages involved, the random number settings and the R version. When
+one of them changes, the step runs again and a message says what
+changed.
+
+That makes it useful in scripts, R Markdown and Quarto documents and
+Jupyter notebooks: a fresh session, or a re-run where only a plot
+changed, does not redo the analysis, and a changed input never silently
+loads an old result.
+
+## Installation
+
+``` r
+
+install.packages("cached", repos = c("https://dm-k1.r-universe.dev", "https://cloud.r-project.org"))
+```
+
+## Example
+
+``` r
+
+library(cached)
+dir <- file.path(tempdir(), "readme-cache")
+
+slow_mean <- function(x) {
+  Sys.sleep(1)
+  mean(x)
+}
+x <- 1:10
+
+cached("mean_x", slow_mean(x), dir = dir) # computed and saved
+#> mean_x: computed (took 1 secs).
+#> [1] 5.5
+cached("mean_x", slow_mean(x), dir = dir) # loaded from the file
+#> mean_x: loaded from cache (computed 2026-12-14 03:49, took 1 secs).
+#> [1] 5.5
+
+x <- 1:20
+cached("mean_x", slow_mean(x), dir = dir) # x changed: computed again
+#> mean_x: rerun, changed: x.
+#> mean_x: computed (took 1 secs).
+#> [1] 10.5
+```
+
+[`cached_info()`](https://dm-k1.github.io/cached/reference/cached_info.md)
+says when a saved value was computed and with which R and packages:
+
+``` r
+
+info <- cached_info("mean_x", dir = dir)
+info$computed
+#> [1] "2026-12-14 03:49:20 CET"
+info$parts
+#> [1] "the code"            "settings"            "random number state"
+#> [4] "slow_mean"           "package base"        "x"                  
+#> [7] "extra"
+```
+
+## What it does not follow
+
+Options other than `mc.cores`, files the code reads, environment
+variables and the working folder are not part of the key. Pass the ones
+a result depends on in `extra`, for example
+`extra = list(options("contrasts"), tools::md5sum("data.csv"))`. See
+[`?cached`](https://dm-k1.github.io/cached/reference/cached.md) for the
+full list.
+
+The cache folder can hold row-level data: keep it out of version control
+and shared folders.
+
+## Related work
+
+The idea combines
+[depcache](https://CRAN.R-project.org/package=depcache) (hashing code
+with its dependencies), xfun’s `cache_rds()` (named files) and
+[targets](https://docs.ropensci.org/targets/) (following functions).
+cached is for scripts and notebooks where a full pipeline is more than
+you need.
