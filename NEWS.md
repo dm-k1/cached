@@ -1,3 +1,16 @@
+# cached (development version)
+
+* `cached()` gains `on_change`. With `on_change = "stop"`, a saved value
+  whose code or data changed, or a file that cannot be read, gives an error
+  of class `cached_stop` instead of running the code again. The file stays as
+  it is. Use `rerun = TRUE` to run the code on purpose.
+* `cached()` gains `follow`: names of packages to look inside, so an edit to
+  one of their functions counts without a new package version.
+* S3 methods you define now also count when the generic is called with `::`
+  or `:::`, as in `stats::update(x)`. Steps that call a generic this way and
+  have such a method, or another function named `generic.something`, run once
+  more after updating; all other saved values stay valid.
+
 # cached 0.1.0
 
 * First release, moved out of the dmk package. `cached()` runs a block of

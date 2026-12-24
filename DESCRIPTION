@@ -1,6 +1,6 @@
 Package: cached
 Title: Cache Slow Steps Until Their Code or Data Change
-Version: 0.1.0
+Version: 0.1.0.9000
 Date: 2026-12-14
 Authors@R: 
     person("D.M.", "Kloppenburg", , "dm.kloppenburg@outlook.com", role = c("aut", "cre"))

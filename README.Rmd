@@ -67,6 +67,22 @@ info$computed
 info$parts
 ```
 
+## Steps too expensive to redo by accident
+
+With `on_change = "stop"`, a change gives an error instead of a new run, and
+the saved value stays. The error says what changed, and has a class to catch
+it by:
+
+```{r stop}
+x <- 1:30
+tryCatch(
+  cached("mean_x", slow_mean(x), dir = dir, on_change = "stop"),
+  cached_stop = function(e) e$changed
+)
+```
+
+`rerun = TRUE` runs the step on purpose.
+
 ```{r, include = FALSE}
 unlink(dir, recursive = TRUE)
 ```
@@ -78,6 +94,11 @@ variables and the working folder are not part of the key. Pass the ones
 a result depends on in `extra`, for example
 `extra = list(options("contrasts"), tools::md5sum("data.csv"))`. See
 `?cached` for the full list.
+
+Functions from packages count by the version of their package. To look
+inside a package, such as your own while you work on it, name it in
+`follow`, as in `follow = "mypackage"`: its functions then count by their
+code, and the packages they use by their versions.
 
 The cache folder can hold row-level data: keep it out of version control
 and shared folders.
