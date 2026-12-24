@@ -3,6 +3,7 @@
 on:
   # Run by ci.yaml on pull requests and pushes to main, when needed
   workflow_call:
+  workflow_dispatch:  # run by hand to refresh the coverage on Codecov
 
 name: test-coverage.yaml
 

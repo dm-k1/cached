@@ -10,7 +10,9 @@ cached(
   rerun = FALSE,
   skip = NULL,
   extra = NULL,
-  dir = getOption("cached.dir", "cache")
+  dir = getOption("cached.dir", "cache"),
+  on_change = c("rerun", "stop"),
+  follow = NULL
 )
 }
 \arguments{
@@ -30,6 +32,17 @@ it changes.}
 
 \item{dir}{Folder for the cache files. Defaults to the \code{cached.dir}
 option, or \code{"cache"}.}
+
+\item{on_change}{What to do when a saved value exists but something it
+depends on changed: run the code again (\code{"rerun"}), or give an error
+that names what changed and leave the file as it is (\code{"stop"}). With
+\code{"stop"}, a file that cannot be read gives an error too, instead of
+being replaced. The error has class \code{cached_stop} and fields \code{name},
+\code{file} and \code{changed} (\code{NULL} for an unreadable file). \code{rerun = TRUE}
+runs the code in either case.}
+
+\item{follow}{Names of packages to look inside, such as your own package
+under development. They must be installed.}
 }
 \value{
 The value of \code{expr}, computed or loaded.
@@ -62,7 +75,9 @@ the saved values);
 }
 
 When the value is computed again, a message names the parts that
-changed.
+changed. For steps too expensive to redo by accident, use
+\code{on_change = "stop"}: a change then gives an error, and the saved value
+stays.
 }
 \details{
 \itemize{
@@ -85,6 +100,13 @@ content: changing a field reruns the step.
 not followed. Pass the ones the result depends on in \code{extra}, as in
 \code{extra = options("contrasts")}. The same goes for files the code
 reads, environment variables and the working folder.
+\item Functions from packages count by the version of their package only, so
+an edit without a new version, or a package that such a function uses,
+goes unnoticed. Name the package in \code{follow} to look inside it. Its
+functions, their S3 and S4 methods and the variables they use then
+count as well as its version; of the other packages they use, the
+versions count. Compiled code, and plain environments in which a package
+keeps its state, count by the version of the package only.
 \item S3 methods only registered with \code{\link[=registerS3method]{registerS3method()}}, and not
 defined as \code{generic.class} in the calling environment or the global
 environment, are not followed.
