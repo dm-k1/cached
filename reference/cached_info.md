@@ -51,7 +51,7 @@ cached("mean_x", mean(x), dir = dir)
 #> [1] 5.5
 info <- cached_info("mean_x", dir = dir)
 info$computed
-#> [1] "2026-12-14 04:25:04 UTC"
+#> [1] "2026-12-24 16:10:36 UTC"
 info$parts
 #> [1] "the code"            "settings"            "random number state"
 #> [4] "package base"        "x"                   "extra"              
@@ -77,20 +77,20 @@ info$session
 #> [1] stats     graphics  grDevices utils     datasets  methods   base     
 #> 
 #> other attached packages:
-#> [1] cached_0.1.0
+#> [1] cached_0.1.0.9000
 #> 
 #> loaded via a namespace (and not attached):
-#>  [1] jsonlite_2.0.0    compiler_4.6.2    xml2_1.6.0        jquerylib_0.1.4  
+#>  [1] jsonlite_2.1.0    compiler_4.6.2    xml2_1.6.0        jquerylib_0.1.4  
 #>  [5] textshaping_1.1.0 systemfonts_1.3.6 yaml_2.3.12       fastmap_1.2.0    
-#>  [9] R6_2.6.1          curl_8.3.0        httr2_1.3.0       knitr_1.52       
+#>  [9] R6_2.6.1          curl_8.3.0        httr2_1.3.0       knitr_1.53       
 #> [13] tibble_3.3.1      desc_1.4.3        openssl_3.0.0     bslib_0.12.0     
-#> [17] pillar_1.11.1     rlang_1.3.0       cachem_1.1.0      xfun_0.63        
+#> [17] pillar_1.11.1     rlang_1.3.0       cachem_1.1.0      xfun_0.64        
 #> [21] fs_2.1.0          sass_0.5.0        otel_0.3.0        memoise_2.0.1    
 #> [25] cli_3.6.6         pkgdown_2.2.1     withr_3.0.3       magrittr_2.0.5   
 #> [29] digest_0.6.39     fontawesome_0.5.3 askpass_1.2.1     lifecycle_1.0.5  
 #> [33] vctrs_0.7.4       downlit_0.4.5     evaluate_1.0.5    glue_1.8.1       
 #> [37] whisker_0.4.1     codetools_0.2-20  ragg_1.6.0        fansi_1.0.7      
-#> [41] rmarkdown_2.32    purrr_1.2.2       tools_4.6.2       pkgconfig_2.0.3  
+#> [41] rmarkdown_2.33    purrr_1.3.0       tools_4.6.2       pkgconfig_2.0.3  
 #> [45] htmltools_0.5.9  
 
 unlink(dir, recursive = TRUE)

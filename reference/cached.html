@@ -24,7 +24,9 @@ extra: anything else, such as tools::md5sum() of an input file.
 
 
 When the value is computed again, a message names the parts that
-changed."><meta property="og:description" content="cached() runs a block of code once and saves its value to
+changed. For steps too expensive to redo by accident, use
+on_change = &quot;stop&quot;: a change then gives an error, and the saved value
+stays."><meta property="og:description" content="cached() runs a block of code once and saves its value to
 &amp;lt;dir&amp;gt;/&amp;lt;name&amp;gt;.rds. Later calls read the value from that file instead of
 running the code again, until something the code depends on changes. A
 fresh R session, or a notebook cell where only the plot changed, then
@@ -49,7 +51,9 @@ extra: anything else, such as tools::md5sum() of an input file.
 
 
 When the value is computed again, a message names the parts that
-changed."></head><body>
+changed. For steps too expensive to redo by accident, use
+on_change = &quot;stop&quot;: a change then gives an error, and the saved value
+stays."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -57,7 +61,7 @@ changed."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">cached</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -107,7 +111,9 @@ the saved values);</p></li>
 <li><p>the random number state, if the code does not call <code><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed()</a></code>;</p></li>
 <li><p><code>extra</code>: anything else, such as <code><a href="https://rdrr.io/r/tools/md5sum.html" class="external-link">tools::md5sum()</a></code> of an input file.</p></li>
 </ul><p>When the value is computed again, a message names the parts that
-changed.</p>
+changed. For steps too expensive to redo by accident, use
+<code>on_change = "stop"</code>: a change then gives an error, and the saved value
+stays.</p>
     </div>
 
     <div class="section level2">
@@ -118,7 +124,9 @@ changed.</p>
 <span>  rerun <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  skip <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  extra <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  dir <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/options.html" class="external-link">getOption</a></span><span class="op">(</span><span class="st">"cached.dir"</span>, <span class="st">"cache"</span><span class="op">)</span></span>
+<span>  dir <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/options.html" class="external-link">getOption</a></span><span class="op">(</span><span class="st">"cached.dir"</span>, <span class="st">"cache"</span><span class="op">)</span>,</span>
+<span>  on_change <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"rerun"</span>, <span class="st">"stop"</span><span class="op">)</span>,</span>
+<span>  follow <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -154,6 +162,21 @@ it changes.</p></dd>
 <dd><p>Folder for the cache files. Defaults to the <code>cached.dir</code>
 option, or <code>"cache"</code>.</p></dd>
 
+
+<dt id="arg-on-change">on_change<a class="anchor" aria-label="anchor" href="#arg-on-change"></a></dt>
+<dd><p>What to do when a saved value exists but something it
+depends on changed: run the code again (<code>"rerun"</code>), or give an error
+that names what changed and leave the file as it is (<code>"stop"</code>). With
+<code>"stop"</code>, a file that cannot be read gives an error too, instead of
+being replaced. The error has class <code>cached_stop</code> and fields <code>name</code>,
+<code>file</code> and <code>changed</code> (<code>NULL</code> for an unreadable file). <code>rerun = TRUE</code>
+runs the code in either case.</p></dd>
+
+
+<dt id="arg-follow">follow<a class="anchor" aria-label="anchor" href="#arg-follow"></a></dt>
+<dd><p>Names of packages to look inside, such as your own package
+under development. They must be installed.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -181,6 +204,13 @@ content: changing a field reruns the step.</p></li>
 not followed. Pass the ones the result depends on in <code>extra</code>, as in
 <code>extra = options("contrasts")</code>. The same goes for files the code
 reads, environment variables and the working folder.</p></li>
+<li><p>Functions from packages count by the version of their package only, so
+an edit without a new version, or a package that such a function uses,
+goes unnoticed. Name the package in <code>follow</code> to look inside it. Its
+functions, their S3 and S4 methods and the variables they use then
+count as well as its version; of the other packages they use, the
+versions count. Compiled code, and plain environments in which a package
+keeps its state, count by the version of the package only.</p></li>
 <li><p>S3 methods only registered with <code><a href="https://rdrr.io/r/base/ns-internal.html" class="external-link">registerS3method()</a></code>, and not
 defined as <code>generic.class</code> in the calling environment or the global
 environment, are not followed.</p></li>
@@ -212,7 +242,7 @@ saved value was computed.</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] 5.5</span>
 <span class="r-in"><span><span class="co"># loaded from the file</span></span></span>
 <span class="r-in"><span><span class="fu">cached</span><span class="op">(</span><span class="st">"mean_x"</span>, <span class="fu">slow_mean</span><span class="op">(</span><span class="va">x</span><span class="op">)</span>, dir <span class="op">=</span> <span class="va">dir</span><span class="op">)</span></span></span>
-<span class="r-msg co"><span class="r-pr">#&gt;</span> mean_x: loaded from cache (computed 2026-12-14 04:25, took 1 secs).</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> mean_x: loaded from cache (computed 2026-12-24 16:10, took 1 secs).</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] 5.5</span>
 <span class="r-in"><span><span class="co"># x changed: computed again</span></span></span>
 <span class="r-in"><span><span class="va">x</span> <span class="op">&lt;-</span> <span class="fl">1</span><span class="op">:</span><span class="fl">20</span></span></span>

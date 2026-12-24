@@ -36,7 +36,9 @@ are unchanged:
   file.
 
 When the value is computed again, a message names the parts that
-changed.
+changed. For steps too expensive to redo by accident, use
+`on_change = "stop"`: a change then gives an error, and the saved value
+stays.
 
 ## Usage
 
@@ -47,7 +49,9 @@ cached(
   rerun = FALSE,
   skip = NULL,
   extra = NULL,
-  dir = getOption("cached.dir", "cache")
+  dir = getOption("cached.dir", "cache"),
+  on_change = c("rerun", "stop"),
+  follow = NULL
 )
 ```
 
@@ -81,6 +85,21 @@ cached(
   Folder for the cache files. Defaults to the `cached.dir` option, or
   `"cache"`.
 
+- on_change:
+
+  What to do when a saved value exists but something it depends on
+  changed: run the code again (`"rerun"`), or give an error that names
+  what changed and leave the file as it is (`"stop"`). With `"stop"`, a
+  file that cannot be read gives an error too, instead of being
+  replaced. The error has class `cached_stop` and fields `name`, `file`
+  and `changed` (`NULL` for an unreadable file). `rerun = TRUE` runs the
+  code in either case.
+
+- follow:
+
+  Names of packages to look inside, such as your own package under
+  development. They must be installed.
+
 ## Value
 
 The value of `expr`, computed or loaded.
@@ -112,6 +131,14 @@ The value of `expr`, computed or loaded.
   not followed. Pass the ones the result depends on in `extra`, as in
   `extra = options("contrasts")`. The same goes for files the code
   reads, environment variables and the working folder.
+
+- Functions from packages count by the version of their package only, so
+  an edit without a new version, or a package that such a function uses,
+  goes unnoticed. Name the package in `follow` to look inside it. Its
+  functions, their S3 and S4 methods and the variables they use then
+  count as well as its version; of the other packages they use, the
+  versions count. Compiled code, and plain environments in which a
+  package keeps its state, count by the version of the package only.
 
 - S3 methods only registered with
   [`registerS3method()`](https://rdrr.io/r/base/ns-internal.html), and
@@ -148,7 +175,7 @@ cached("mean_x", slow_mean(x), dir = dir)
 #> [1] 5.5
 # loaded from the file
 cached("mean_x", slow_mean(x), dir = dir)
-#> mean_x: loaded from cache (computed 2026-12-14 04:25, took 1 secs).
+#> mean_x: loaded from cache (computed 2026-12-24 16:10, took 1 secs).
 #> [1] 5.5
 # x changed: computed again
 x <- 1:20

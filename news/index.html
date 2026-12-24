@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">cached</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -34,11 +34,20 @@
     </div>
 
     <div class="section level2">
+<h2 class="pkg-version" data-toc-text="development version" id="cached-development-version">cached (development version)<a class="anchor" aria-label="anchor" href="#cached-development-version"></a></h2>
+<ul><li>
+<code><a href="../reference/cached.html">cached()</a></code> gains <code>on_change</code>. With <code>on_change = "stop"</code>, a saved value whose code or data changed, or a file that cannot be read, gives an error of class <code>cached_stop</code> instead of running the code again. The file stays as it is. Use <code>rerun = TRUE</code> to run the code on purpose.</li>
+<li>
+<code><a href="../reference/cached.html">cached()</a></code> gains <code>follow</code>: names of packages to look inside, so an edit to one of their functions counts without a new package version.</li>
+<li>S3 methods you define now also count when the generic is called with <code>::</code> or <code>:::</code>, as in <code>stats::update(x)</code>. Steps that call a generic this way and have such a method, or another function named <code>generic.something</code>, run once more after updating; all other saved values stay valid.</li>
+</ul></div>
+    <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.1.0" id="cached-010">cached 0.1.0<a class="anchor" aria-label="anchor" href="#cached-010"></a></h2>
 <ul><li>First release, moved out of the dmk package. <code><a href="../reference/cached.html">cached()</a></code> runs a block of code once and loads its saved value until something it depends on changes; <code><a href="../reference/cached_info.html">cached_info()</a></code> shows when, and with which R and packages, a saved value was computed.</li>
 <li>The cache folder option is now <code>cached.dir</code> (it was <code>dmk.cache_dir</code>).</li>
 </ul></div>
-  </main></div>
+  </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
+    </nav></aside></div>
 
 
     <footer><div class="pkgdown-footer-left">
