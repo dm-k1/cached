@@ -49,7 +49,7 @@ cached("mean_x", slow_mean(x), dir = dir) # computed and saved
 #> mean_x: computed (took 1 secs).
 #> [1] 5.5
 cached("mean_x", slow_mean(x), dir = dir) # loaded from the file
-#> mean_x: loaded from cache (computed 2026-12-14 04:15, took 1 secs).
+#> mean_x: loaded from cache (computed 2026-12-24 17:04, took 1 secs).
 #> [1] 5.5
 
 x <- 1:20
@@ -65,12 +65,29 @@ and packages:
 ``` r
 info <- cached_info("mean_x", dir = dir)
 info$computed
-#> [1] "2026-12-14 04:15:07 CET"
+#> [1] "2026-12-24 17:04:10 CET"
 info$parts
 #> [1] "the code"            "settings"            "random number state"
 #> [4] "slow_mean"           "package base"        "x"                  
 #> [7] "extra"
 ```
+
+## Steps too expensive to redo by accident
+
+With `on_change = "stop"`, a change gives an error instead of a new run,
+and the saved value stays. The error says what changed, and has a class
+to catch it by:
+
+``` r
+x <- 1:30
+tryCatch(
+  cached("mean_x", slow_mean(x), dir = dir, on_change = "stop"),
+  cached_stop = function(e) e$changed
+)
+#> [1] "x"
+```
+
+`rerun = TRUE` runs the step on purpose.
 
 ## What it does not follow
 
@@ -79,6 +96,11 @@ variables and the working folder are not part of the key. Pass the ones
 a result depends on in `extra`, for example
 `extra = list(options("contrasts"), tools::md5sum("data.csv"))`. See
 `?cached` for the full list.
+
+Functions from packages count by the version of their package. To look
+inside a package, such as your own while you work on it, name it in
+`follow`, as in `follow = "mypackage"`: its functions then count by
+their code, and the packages they use by their versions.
 
 The cache folder can hold row-level data: keep it out of version control
 and shared folders.
@@ -99,7 +121,7 @@ citation("cached")
 To cite package 'cached' in publications use:
 
   Kloppenburg D (2026). _cached: Cache Slow Steps Until Their Code or
-  Data Change_. R package version 0.1.0,
+  Data Change_. R package version 0.1.0.9000,
   <https://github.com/dm-k1/cached>.
 
 A BibTeX entry for LaTeX users is
@@ -108,7 +130,7 @@ A BibTeX entry for LaTeX users is
     title = {cached: Cache Slow Steps Until Their Code or Data Change},
     author = {D.M. Kloppenburg},
     year = {2026},
-    note = {R package version 0.1.0},
+    note = {R package version 0.1.0.9000},
     url = {https://github.com/dm-k1/cached},
   }
 ```

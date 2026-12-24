@@ -302,3 +302,310 @@ test_that("cached_info() reads the session and key of a cache file", {
 
   expect_error(cached_info("missing", dir = dir), "No cache file")
 })
+
+test_that("on_change = \"stop\" stops instead of running the code again", {
+  dir <- withr::local_tempdir()
+  file <- file.path(dir, "stop.rds")
+  withr::local_options(cached.test_runs = 0)
+  helper <- function() {
+    options(cached.test_runs = getOption("cached.test_runs") + 1)
+    1
+  }
+  run <- function(...) {
+    cached("stop", helper(), dir = dir, on_change = "stop", ...)
+  }
+  # without a file it computes, and an unchanged step loads
+  expect_message(run(), "computed")
+  expect_message(run(), "loaded")
+  before <- readBin(file, "raw", file.size(file))
+
+  helper <- function() {
+    options(cached.test_runs = getOption("cached.test_runs") + 1)
+    2
+  }
+  error <- expect_error(run(), class = "cached_stop")
+  expect_match(conditionMessage(error), "stop: .*changed: helper")
+  expect_match(conditionMessage(error), "rerun = TRUE", fixed = TRUE)
+  expect_match(conditionMessage(error), "delete")
+  expect_equal(error$name, "stop")
+  expect_equal(basename(error$file), "stop.rds")
+  expect_equal(error$changed, "helper")
+  expect_equal(getOption("cached.test_runs"), 1)
+  expect_identical(readBin(file, "raw", file.size(file)), before)
+  expect_equal(list.files(dir), "stop.rds")
+
+  # an explicit rerun wins
+  expect_message(value <- run(rerun = TRUE), "computed")
+  expect_equal(value, 2)
+  expect_message(run(), "loaded")
+  expect_error(
+    cached("stop", helper(), dir = dir, on_change = "other"),
+    "on_change"
+  )
+})
+
+test_that("on_change = \"stop\" does not overwrite an unreadable file", {
+  dir <- withr::local_tempdir()
+  file <- file.path(dir, "b.rds")
+  writeLines("not an rds file", file)
+  expect_error(
+    cached("b", 3, dir = dir, on_change = "stop"),
+    "cannot be read",
+    class = "cached_stop"
+  )
+  expect_equal(readLines(file), "not an rds file")
+  expect_message(
+    cached("b", 3, dir = dir, on_change = "stop", rerun = TRUE),
+    "computed"
+  )
+})
+
+test_that("S3 methods count when the generic is called with :: or :::", {
+  dir <- withr::local_tempdir()
+  thing <- structure(list(), class = "thing")
+  helper <- function() 1
+  update.thing <- function(object, ...) helper()
+  # stands for any name that starts like the generic, but is no method
+  update.count <- 1
+  run2 <- function() cached("two", stats::update(thing), dir = dir)
+  run3 <- function() cached("three", stats:::update(thing), dir = dir)
+  for (run in list(run2, run3)) {
+    helper <- function() 1
+    update.thing <- function(object, ...) helper()
+    suppressMessages(run())
+    update.count <- update.count + 1
+    expect_message(run(), "loaded")
+    # the functions the method calls count too
+    helper <- function() 2
+    expect_message(value <- run(), "changed: helper")
+    expect_equal(value, 2)
+    update.thing <- function(object, ...) 3
+    expect_message(value <- run(), "changed: .*update.thing")
+    expect_equal(value, 3)
+  }
+})
+
+test_that("a :: call without a method of the user keeps its key", {
+  dir <- withr::local_tempdir()
+  x <- 1:3
+  suppressMessages(cached("key", stats::median(x), dir = dir))
+  expect_setequal(
+    setdiff(cached_info("key", dir = dir)$parts, "random number state"),
+    c("the code", "settings", "package stats", "package base", "x", "extra")
+  )
+})
+
+# Two small packages, installed in a temporary library: cachedouter, which
+# imports from cachedinner
+local_test_packages <- function(env = parent.frame()) {
+  library <- withr::local_tempdir(.local_envir = env)
+  source <- withr::local_tempdir()
+  make <- function(package, description, namespace, code) {
+    folder <- file.path(source, package)
+    dir.create(file.path(folder, "R"), recursive = TRUE)
+    writeLines(
+      c(
+        paste("Package:", package),
+        "Version: 1.0",
+        "Title: Test",
+        "Description: Test.",
+        "License: MIT",
+        "Author: Test",
+        "Maintainer: Test <test@example.com>",
+        description
+      ),
+      file.path(folder, "DESCRIPTION")
+    )
+    writeLines(namespace, file.path(folder, "NAMESPACE"))
+    writeLines(code, file.path(folder, "R", "code.R"))
+    utils::install.packages(
+      folder,
+      lib = library,
+      repos = NULL,
+      type = "source",
+      quiet = TRUE,
+      INSTALL_opts = c("--no-docs", "--no-test-load")
+    )
+  }
+  withr::local_libpaths(library, action = "prefix", .local_envir = env)
+  make(
+    "cachedinner",
+    NULL,
+    c("export(inner, other, constant)"),
+    c(
+      "inner <- function(x) deeper(x)",
+      "deeper <- function(x) x",
+      "other <- function(x) x",
+      "constant <- 1"
+    )
+  )
+  make(
+    "cachedouter",
+    "Imports: cachedinner, stats, tools",
+    c(
+      "export(outer_fit, by_colon, count_down, use_constant, new_thing)",
+      "importFrom(cachedinner, inner, constant)",
+      "importFrom(stats, update)",
+      "S3method(update, outer_thing)",
+      "S3method(summary, outer_thing)"
+    ),
+    c(
+      "state <- new.env()",
+      "offset <- 1",
+      "outer_fit <- function(x) { state$n <- x; helper(x) + offset }",
+      "helper <- function(x) inner(x)",
+      "unused <- function() tools::toTitleCase('a')",
+      "by_colon <- function(x) cachedinner::other(x)",
+      "use_constant <- function() constant",
+      "count_down <- function(n) if (n > 0) count_up(n - 1) else 0",
+      "count_up <- function(n) if (n > 0) count_down(n - 1) else 0",
+      "new_thing <- function() structure(list(), class = 'outer_thing')",
+      "update.outer_thing <- function(object, ...) 1",
+      "summary.outer_thing <- function(object, ...) update(object)"
+    )
+  )
+  withr::defer(
+    for (package in c("cachedouter", "cachedinner")) {
+      if (package %in% loadedNamespaces()) {
+        unloadNamespace(package)
+      }
+    },
+    envir = env
+  )
+}
+
+# Change an object inside an installed package
+edit_package <- function(package, name, value) {
+  namespace <- asNamespace(package)
+  if (is.function(value)) {
+    environment(value) <- namespace
+  }
+  unlockBinding(name, namespace)
+  assign(name, value, envir = namespace)
+}
+
+test_that("follow looks inside the named packages, and no further", {
+  skip_on_cran()
+  local_test_packages()
+  dir <- withr::local_tempdir()
+  parts <- function(name) cached_info(name, dir = dir)$parts
+  outer_fit <- getExportedValue("cachedouter", "outer_fit")
+
+  runs <- list(
+    colon = function(follow = "cachedouter") {
+      cached("colon", cachedouter::outer_fit(1), dir = dir, follow = follow)
+    },
+    plain = function(follow = "cachedouter") {
+      cached("plain", outer_fit(1), dir = dir, follow = follow)
+    }
+  )
+  original <- get("helper", envir = asNamespace("cachedouter"))
+  for (name in names(runs)) {
+    run <- runs[[name]]
+    suppressMessages(run(follow = NULL))
+    expect_false(any(grepl("::|cachedinner", parts(name))))
+    suppressMessages(run())
+    expect_true(all(
+      c(
+        "cachedouter::outer_fit",
+        "cachedouter::helper",
+        "cachedouter::offset",
+        "package cachedouter",
+        "package cachedinner"
+      ) %in%
+        parts(name)
+    ))
+    # not reached, inside a package not named, or only state
+    expect_false(any(grepl("tools|unused|deeper|::state", parts(name))))
+    expect_message(run(), "loaded")
+
+    edit_package("cachedouter", "helper", function(x) inner(x) + 1)
+    expect_message(run(), "changed: cachedouter::helper")
+    edit_package("cachedouter", "helper", original)
+
+    # named as well: followed too
+    suppressMessages(run(follow = c("cachedouter", "cachedinner")))
+    expect_true(all(
+      c("cachedinner::inner", "cachedinner::deeper") %in% parts(name)
+    ))
+    # the order of the names does not matter
+    expect_message(run(follow = c("cachedinner", "cachedouter")), "loaded")
+  }
+})
+
+test_that("follow tracks imported and :: packages, methods and recursion", {
+  skip_on_cran()
+  local_test_packages()
+  dir <- withr::local_tempdir()
+  parts <- function(name) cached_info(name, dir = dir)$parts
+  follow <- "cachedouter"
+
+  suppressMessages({
+    cached("a", cachedouter::by_colon(1), dir = dir, follow = follow)
+    cached("b", cachedouter::use_constant(), dir = dir, follow = follow)
+    cached("c", cachedouter::count_down(4), dir = dir, follow = follow)
+  })
+  expect_true("package cachedinner" %in% parts("a"))
+  expect_true("package cachedinner" %in% parts("b"))
+  expect_false("constant" %in% parts("b"))
+  expect_true(all(
+    c("cachedouter::count_down", "cachedouter::count_up") %in% parts("c")
+  ))
+
+  # methods inside the followed package
+  thing <- getExportedValue("cachedouter", "new_thing")()
+  run <- function() {
+    cached("d", base::summary(thing), dir = dir, follow = follow)
+  }
+  suppressMessages(run())
+  expect_true(all(
+    c(
+      "cachedouter::summary.outer_thing",
+      "cachedouter::update.outer_thing"
+    ) %in%
+      parts("d")
+  ))
+  expect_message(run(), "loaded")
+  edit_package("cachedouter", "update.outer_thing", function(object, ...) 2)
+  expect_message(
+    value <- run(),
+    "changed: cachedouter::update.outer_thing"
+  )
+  expect_equal(value, 2)
+})
+
+test_that("follow finds the user's methods for generics a package calls", {
+  skip_on_cran()
+  local_test_packages()
+  dir <- withr::local_tempdir()
+  thing <- structure(list(), class = c("cached_user", "outer_thing"))
+  method <- "update.cached_user"
+  assign(method, function(object, ...) 5, envir = globalenv())
+  withr::defer(rm(list = method, envir = globalenv()))
+  run <- function() {
+    cached("user", summary(thing), dir = dir, follow = "cachedouter")
+  }
+  suppressMessages(expect_equal(run(), 5))
+  assign(method, function(object, ...) 6, envir = globalenv())
+  expect_message(value <- run(), "changed: update.cached_user")
+  expect_equal(value, 6)
+})
+
+test_that("follow leaves out pointers to compiled code", {
+  dir <- withr::local_tempdir()
+  # stats::rexp() calls C_rexp, whose address differs in every session
+  suppressMessages(cached("ptr", stats::rexp(1), dir = dir, follow = "stats"))
+  parts <- cached_info("ptr", dir = dir)$parts
+  expect_true("stats::rexp" %in% parts)
+  expect_false("stats::C_rexp" %in% parts)
+})
+
+test_that("follow checks its packages", {
+  dir <- withr::local_tempdir()
+  expect_error(
+    cached("p", 1, dir = dir, follow = c("stats", "notapackage")),
+    "not installed: .*notapackage"
+  )
+  expect_error(cached("p", 1, dir = dir, follow = 1), "package names")
+  expect_equal(list.files(dir), character())
+})

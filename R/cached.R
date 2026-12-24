@@ -27,7 +27,9 @@
 #' * `extra`: anything else, such as [tools::md5sum()] of an input file.
 #'
 #' When the value is computed again, a message names the parts that
-#' changed.
+#' changed. For steps too expensive to redo by accident, use
+#' `on_change = "stop"`: a change then gives an error, and the saved value
+#' stays.
 #'
 #' @details
 #' * The printed output, messages and warnings of the code are saved with
@@ -49,6 +51,13 @@
 #'   not followed. Pass the ones the result depends on in `extra`, as in
 #'   `extra = options("contrasts")`. The same goes for files the code
 #'   reads, environment variables and the working folder.
+#' * Functions from packages count by the version of their package only, so
+#'   an edit without a new version, or a package that such a function uses,
+#'   goes unnoticed. Name the package in `follow` to look inside it. Its
+#'   functions, their S3 and S4 methods and the variables they use then
+#'   count as well as its version; of the other packages they use, the
+#'   versions count. Compiled code, and plain environments in which a package
+#'   keeps its state, count by the version of the package only.
 #' * S3 methods only registered with [registerS3method()], and not
 #'   defined as `generic.class` in the calling environment or the global
 #'   environment, are not followed.
@@ -69,6 +78,15 @@
 #'   it changes.
 #' @param dir Folder for the cache files. Defaults to the `cached.dir`
 #'   option, or `"cache"`.
+#' @param on_change What to do when a saved value exists but something it
+#'   depends on changed: run the code again (`"rerun"`), or give an error
+#'   that names what changed and leave the file as it is (`"stop"`). With
+#'   `"stop"`, a file that cannot be read gives an error too, instead of
+#'   being replaced. The error has class `cached_stop` and fields `name`,
+#'   `file` and `changed` (`NULL` for an unreadable file). `rerun = TRUE`
+#'   runs the code in either case.
+#' @param follow Names of packages to look inside, such as your own package
+#'   under development. They must be installed.
 #' @return The value of `expr`, computed or loaded.
 #' @family caching
 #' @seealso [cached_info()] to see when and with which R and packages a
@@ -98,20 +116,28 @@ cached <- function(
   rerun = FALSE,
   skip = NULL,
   extra = NULL,
-  dir = getOption("cached.dir", "cache")
+  dir = getOption("cached.dir", "cache"),
+  on_change = c("rerun", "stop"),
+  follow = NULL
 ) {
   check_string(name, "name")
   check_string(dir, "dir")
+  on_change <- rlang::arg_match(on_change)
+  check_packages(follow, "follow")
   code <- substitute(expr)
   env <- parent.frame()
   file <- file.path(dir, paste0(name, ".rds"))
-  fingerprint <- cache_fingerprint(code, env, skip)
+  fingerprint <- cache_fingerprint(code, env, skip, sort(unique(follow)))
   fingerprint$extra <- cache_hash(extra)
 
-  # an unreadable file (e.g. from an older R version) counts as no file
+  # an unreadable file (e.g. from an older R version) counts as no file,
+  # unless on_change = "stop"
   saved <- NULL
   if (file.exists(file)) {
     saved <- tryCatch(readRDS(file), error = function(e) NULL)
+    if (is.null(saved) && !rerun && on_change == "stop") {
+      cache_stop(name, file)
+    }
   }
   if (!rerun && !is.null(saved)) {
     changed <- cache_changed(saved$fingerprint, fingerprint)
@@ -124,6 +150,9 @@ cached <- function(
       )
       cache_replay(saved$output, saved$conditions)
       return(saved$value)
+    }
+    if (on_change == "stop") {
+      cache_stop(name, file, changed)
     }
     cli::cli_inform("{name}: rerun, changed: {changed}.")
   }
