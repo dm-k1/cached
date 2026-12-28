@@ -1,5 +1,8 @@
 # cached (development version)
 
+* `cached_info()` gives the versions of the packages that the code uses, as
+  `versions`. A package used with `::` is there too when it was not loaded
+  yet. This also works for files that are saved already.
 * `cached()` gains `on_change`. With `on_change = "stop"`, a saved value
   whose code or data changed, or a file that cannot be read, gives an error
   of class `cached_stop` instead of running the code again. The file stays as

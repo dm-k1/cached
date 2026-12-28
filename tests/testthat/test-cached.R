@@ -303,6 +303,32 @@ test_that("cached_info() reads the session and key of a cache file", {
   expect_error(cached_info("missing", dir = dir), "No cache file")
 })
 
+test_that("cached_info() gives the versions of the packages the code uses", {
+  dir <- withr::local_tempdir()
+  x <- 1:3
+  suppressMessages(cached(
+    "used",
+    if (FALSE) cli::rule() else sum(x),
+    dir = dir
+  ))
+  versions <- cached_info("used", dir = dir)$versions
+  expect_type(versions, "character")
+  expect_identical(versions[["cli"]], cache_package_version("cli"))
+  expect_true("base" %in% names(versions))
+  expect_false("x" %in% names(versions))
+
+  # as it was saved, not as it is now; with a commit when there is one
+  file <- file.path(dir, "used.rds")
+  saved <- readRDS(file)
+  saved$fingerprint[["package cli"]] <- "1.0 abc"
+  saveRDS(saved, file)
+  expect_identical(cached_info("used", dir = dir)$versions[["cli"]], "1.0 abc")
+
+  saved$fingerprint <- saved$fingerprint["the code"]
+  saveRDS(saved, file)
+  expect_length(cached_info("used", dir = dir)$versions, 0)
+})
+
 test_that("on_change = \"stop\" stops instead of running the code again", {
   dir <- withr::local_tempdir()
   file <- file.path(dir, "stop.rds")

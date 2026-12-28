@@ -14,8 +14,11 @@ option, or \code{"cache"}.}
 }
 \value{
 A list with \code{name}, \code{file}, \code{computed} (the start time),
-\code{duration}, \code{parts} (the names of the parts of the key) and \code{session}
-(a \code{sessionInfo} object; \code{NULL} for files saved before version 0.1.0).
+\code{duration}, \code{parts} (the names of the parts of the key), \code{versions}
+(the versions of the packages in the key, by package name; with
+the \code{RemoteSha} after a space when the package has one, such as the
+commit it was installed from) and \code{session} (a \code{sessionInfo} object;
+\code{NULL} for files saved before version 0.1.0).
 }
 \description{
 \code{cached_info()} reads a file saved by \code{\link[=cached]{cached()}} without running
@@ -27,6 +30,10 @@ example when a number differs between two runs of an analysis.
 
 The session is a record only: it is not part of the key, so updating a
 package the code does not use does not rerun the step.
+
+\code{versions} has the packages the code uses, which are part of the key. A
+package used with \code{::} is there too when it was not loaded yet, and so
+not in the session.
 }
 \examples{
 dir <- file.path(tempdir(), "cached-info-example")
@@ -35,6 +42,7 @@ cached("mean_x", mean(x), dir = dir)
 info <- cached_info("mean_x", dir = dir)
 info$computed
 info$parts
+info$versions
 info$session
 
 unlink(dir, recursive = TRUE)
