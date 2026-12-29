@@ -6,6 +6,8 @@
 <!-- badges: start -->
 
 [![CI](https://github.com/dm-k1/cached/actions/workflows/ci.yaml/badge.svg)](https://github.com/dm-k1/cached/actions/workflows/ci.yaml)
+[![Weekly
+check](https://github.com/dm-k1/cached/actions/workflows/R-CMD-check.yaml/badge.svg?event=schedule)](https://github.com/dm-k1/cached/actions/workflows/R-CMD-check.yaml?query=event%3Aschedule)
 [![Codecov test
 coverage](https://codecov.io/gh/dm-k1/cached/graph/badge.svg)](https://app.codecov.io/gh/dm-k1/cached)
 [![R-universe
@@ -49,7 +51,7 @@ cached("mean_x", slow_mean(x), dir = dir) # computed and saved
 #> mean_x: computed (took 1 secs).
 #> [1] 5.5
 cached("mean_x", slow_mean(x), dir = dir) # loaded from the file
-#> mean_x: loaded from cache (computed 2026-12-24 17:04, took 1 secs).
+#> mean_x: loaded from cache (computed 2026-12-29 04:01, took 1 secs).
 #> [1] 5.5
 
 x <- 1:20
@@ -65,7 +67,7 @@ and packages:
 ``` r
 info <- cached_info("mean_x", dir = dir)
 info$computed
-#> [1] "2026-12-24 17:04:10 CET"
+#> [1] "2026-12-29 04:01:50 CET"
 info$parts
 #> [1] "the code"            "settings"            "random number state"
 #> [4] "slow_mean"           "package base"        "x"                  
@@ -121,7 +123,7 @@ citation("cached")
 To cite package 'cached' in publications use:
 
   Kloppenburg D (2026). _cached: Cache Slow Steps Until Their Code or
-  Data Change_. R package version 0.1.0.9001,
+  Data Change_. R package version 0.1.0.9002,
   <https://github.com/dm-k1/cached>.
 
 A BibTeX entry for LaTeX users is
@@ -130,7 +132,7 @@ A BibTeX entry for LaTeX users is
     title = {cached: Cache Slow Steps Until Their Code or Data Change},
     author = {D.M. Kloppenburg},
     year = {2026},
-    note = {R package version 0.1.0.9001},
+    note = {R package version 0.1.0.9002},
     url = {https://github.com/dm-k1/cached},
   }
 ```

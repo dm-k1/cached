@@ -3,6 +3,8 @@
 on:
   # Run by ci.yaml on pull requests and pushes to main, when needed
   workflow_call:
+  schedule:
+    - cron: "23 6 * * 1"  # weekly: with the newest packages
   workflow_dispatch:  # run by hand to refresh the coverage on Codecov
 
 name: test-coverage.yaml
@@ -20,22 +22,16 @@ jobs:
       - uses: actions/checkout@v6
 
       - uses: r-lib/actions/setup-r@v2
+        timeout-minutes: 10  # a stalled download, normally 1 minute
 
       - uses: r-lib/actions/setup-r-dependencies@v2
+        timeout-minutes: 10  # a stalled download, normally 1 minute
         with:
           extra-packages: any::covr, any::xml2
           needs: coverage
 
       - name: Test coverage
         run: |
-          # The standalone files carry `# nocov` so copies in other projects
-          # stay out of their coverage. Here they are the source: count them.
-          never <- "NEVER_MATCH_COVR_EXCLUDE"
-          options(
-            covr.exclude_pattern = never,
-            covr.exclude_start = never,
-            covr.exclude_end = never
-          )
           cov <- covr::package_coverage(
             quiet = FALSE,
             clean = FALSE,
