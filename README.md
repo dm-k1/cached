@@ -31,8 +31,17 @@ loads an old result.
 
 ## Installation
 
+From [R-universe](https://dm-k1.r-universe.dev):
+
 ``` r
 install.packages("cached", repos = c("https://dm-k1.r-universe.dev", "https://cloud.r-project.org"))
+```
+
+Or the newest version from GitHub:
+
+``` r
+# install.packages("pak")
+pak::pak("dm-k1/cached")
 ```
 
 ## Example
@@ -51,7 +60,7 @@ cached("mean_x", slow_mean(x), dir = dir) # computed and saved
 #> mean_x: computed (took 1 secs).
 #> [1] 5.5
 cached("mean_x", slow_mean(x), dir = dir) # loaded from the file
-#> mean_x: loaded from cache (computed 2026-12-29 04:01, took 1 secs).
+#> mean_x: loaded from cache (computed 2026-12-29 04:03, took 1 secs).
 #> [1] 5.5
 
 x <- 1:20
@@ -67,7 +76,7 @@ and packages:
 ``` r
 info <- cached_info("mean_x", dir = dir)
 info$computed
-#> [1] "2026-12-29 04:01:50 CET"
+#> [1] "2026-12-29 04:03:40 CET"
 info$parts
 #> [1] "the code"            "settings"            "random number state"
 #> [4] "slow_mean"           "package base"        "x"                  

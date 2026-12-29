@@ -36,8 +36,17 @@ old result.
 
 ## Installation
 
+From [R-universe](https://dm-k1.r-universe.dev):
+
 ```r
 install.packages("cached", repos = c("https://dm-k1.r-universe.dev", "https://cloud.r-project.org"))
+```
+
+Or the newest version from GitHub:
+
+```r
+# install.packages("pak")
+pak::pak("dm-k1/cached")
 ```
 
 ## Example
