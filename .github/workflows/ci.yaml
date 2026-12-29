@@ -1,14 +1,14 @@
-# Runs on every pull request and every push to main. It works out which
-# checks the changed files need, runs only those, and ends in one job,
+# Runs on every pull request, and every push to main or to a branch try/<name>. It works
+# out which checks the changed files need, runs only those, and ends in one job,
 # ci-ok, that always reports: that is the check branch protection requires.
 # A check that is not needed is skipped, and a skipped check counts as passed.
 # In R files the tests look at the code: a changed comment runs lint and
 # format, not the tests.
-# After a merge, only the website runs when main has exactly the files that
-# passed on the branch.
+# On main, only the website runs when main has exactly the files that passed
+# on the branch.
 on:
   push:
-    branches: [main, master]
+    branches: [main, "try/**"]
   pull_request:
 
 name: CI
@@ -16,10 +16,10 @@ name: CI
 permissions:
   contents: read
 
-# A new push to a pull request stops the run of the previous one. Other runs, such as those on
-# main, each have a group of their own, so they never stop each other
+# A new push to a pull request or a branch try/... stops the run of the previous one. Other
+# runs, such as those on main, each have a group of their own, so they never stop each other
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  group: ci-${{ github.event.pull_request.number || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/try/') && github.ref) || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -28,9 +28,11 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+      actions: read  # did this commit pass on a branch try/...?
       checks: read   # did ci-ok pass on the merged branch?
     outputs:
       passed: ${{ steps.merged.outputs.passed }}
+      base: ${{ steps.base.outputs.base }}   # the commit to compare with
       r_files: ${{ steps.filter.outputs.r_files }}
       r_check: ${{ steps.filter.outputs.r_check }}
       coverage: ${{ steps.filter.outputs.coverage }}
@@ -40,11 +42,19 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          fetch-depth: 2   # a merge and its two parents
+          fetch-depth: 0   # to find where a branch left main
+
+      - id: base
+        name: Which commit to compare with?
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=$(.github/scripts/compare_with.sh)
+          echo "base=$base" | tee -a "$GITHUB_OUTPUT"
 
       - id: merged
         name: Did these files already pass on the branch?
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
           BEFORE: ${{ github.event.before }}
@@ -53,6 +63,8 @@ jobs:
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
         with:
+          # empty: a pull request with its base branch, main with main before the push
+          base: ${{ startsWith(github.ref, 'refs/heads/try/') && steps.base.outputs.base || '' }}
           filters: |
             # .R files in R/ and tests/, and DESCRIPTION: the r-code job looks into them
             r_files:
@@ -142,9 +154,7 @@ jobs:
       - id: kinds
         if: needs.changes.outputs.r_files == 'true'
         env:
-          # A pull request is checked out merged into its base branch, so the
-          # first parent is that branch
-          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
+          BASE: ${{ needs.changes.outputs.base }}
         run: |
           Rscript .github/scripts/changed_code.R "$BASE" R tests DESCRIPTION > "$RUNNER_TEMP/kinds"
           cat "$RUNNER_TEMP/kinds"
