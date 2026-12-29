@@ -58,7 +58,8 @@ jobs:
               - 'R/**/!(*.R)'
               - 'tests/**/!(*.R)'
               - 'man/**'
-              - 'inst/**'
+              - 'inst/!(WORDLIST)'   # only the spelling check uses that one
+              - 'inst/*/**'
               - 'src/**'
               - 'vignettes/**'
               - 'DESCRIPTION'
@@ -87,6 +88,11 @@ jobs:
             lint:
               - '**.R'
               - '**.Rmd'
+              - 'man/**'          # these five are for the spelling
+              - 'vignettes/**'
+              - 'README.md'
+              - 'NEWS.md'
+              - 'inst/WORDLIST'
               - '.lintr'
               - 'DESCRIPTION'
               - '.github/workflows/lint.yaml'
