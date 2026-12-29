@@ -140,7 +140,7 @@ citation("cached")
 To cite package 'cached' in publications use:
 
   Kloppenburg D (2026). _cached: Cache Slow Steps Until Their Code or
-  Data Change_. R package version 0.1.0.9002,
+  Data Change_. R package version 0.2.0,
   <https://github.com/dm-k1/cached>.
 
 A BibTeX entry for LaTeX users is
@@ -149,7 +149,7 @@ A BibTeX entry for LaTeX users is
     title = {cached: Cache Slow Steps Until Their Code or Data Change},
     author = {D.M. Kloppenburg},
     year = {2026},
-    note = {R package version 0.1.0.9002},
+    note = {R package version 0.2.0},
     url = {https://github.com/dm-k1/cached},
   }
 ```

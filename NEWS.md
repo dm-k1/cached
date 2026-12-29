@@ -1,4 +1,4 @@
-# cached (development version)
+# cached 0.2.0
 
 * When `cached()` creates the cache folder, it adds a `.gitignore` file that
   keeps the folder out of Git, because cache files can hold raw data and
