@@ -1,5 +1,7 @@
 # Air handles layout, so purely stylistic linters are off.
 # What's left catches likely bugs: unused objects, T/F, 1:length(x), == NA, ...
+# The tests skip object_usage_linter: they use testthat's functions, which
+# exist when the tests run.
 linters: linters_with_defaults(
     brace_linter = NULL,
     commas_linter = NULL,
@@ -16,5 +18,8 @@ linters: linters_with_defaults(
     trailing_blank_lines_linter = NULL,
     trailing_whitespace_linter = NULL,
     whitespace_linter = NULL
+  )
+exclusions: list(
+    "tests/testthat" = list(object_usage_linter = Inf)
   )
 encoding: "UTF-8"
