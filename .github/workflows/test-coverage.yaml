@@ -41,11 +41,12 @@ jobs:
           covr::to_cobertura(cov)
         shell: Rscript {0}
 
+      # Keep checks of your own above this step: a failed upload stops what comes after it
       - uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7
         with:
           # Fail on an upload error only when the repo has a CODECOV_TOKEN
-          # secret: without one Codecov refuses the upload (private repos,
-          # pushes to main), which says nothing about the code
+          # secret: without one Codecov can refuse the upload (always for a
+          # private repo), which says nothing about the code
           fail_ci_if_error: ${{ secrets.CODECOV_TOKEN != '' }}
           files: ./cobertura.xml
           plugins: noop
