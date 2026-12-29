@@ -110,8 +110,16 @@ inside a package, such as your own while you work on it, name it in
 `follow`, as in `follow = "mypackage"`: its functions then count by their
 code, and the packages they use by their versions.
 
-The cache folder can hold row-level data: keep it out of version control
-and shared folders.
+## Keep the cache folder private
+
+A cache file can hold more than the value shows. A fitted model or a
+formula can carry the raw data it was made with, and messages can hold
+file paths. So when `cached()` creates the cache folder, it adds a
+`.gitignore` file that keeps everything in that folder out of Git. To
+commit the cache on purpose, edit or delete that file.
+
+This does not cover a folder that existed already, files that are already
+in Git, or other ways of sharing, such as Dropbox or a zip file.
 
 ## Related work
 

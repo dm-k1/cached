@@ -1,5 +1,8 @@
 # cached (development version)
 
+* When `cached()` creates the cache folder, it adds a `.gitignore` file that
+  keeps the folder out of Git, because cache files can hold raw data and
+  file paths. Folders that exist already are left as they are.
 * `cached_info()` gives the versions of the packages that the code uses, as
   `versions`. A package used with `::` is there too when it was not loaded
   yet. This also works for files that are saved already.

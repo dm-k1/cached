@@ -350,6 +350,18 @@ cache_stop <- function(name, file, changed = NULL, call = rlang::caller_env()) {
   )
 }
 
+# Create the cache folder, with a .gitignore that ignores everything in it.
+# A folder that exists already can hold other files, so it is left as it is.
+cache_create_dir <- function(dir) {
+  created <- dir.create(dir, recursive = TRUE, showWarnings = FALSE)
+  if (created) {
+    writeLines(
+      c("# Made by cached: cache files can hold raw data and file paths", "*"),
+      file.path(dir, ".gitignore")
+    )
+  }
+}
+
 # Show the kept output, then the kept messages and warnings
 cache_replay <- function(output, conditions) {
   if (length(output) > 0) {

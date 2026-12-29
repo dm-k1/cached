@@ -635,3 +635,21 @@ test_that("follow checks its packages", {
   expect_error(cached("p", 1, dir = dir, follow = 1), "package names")
   expect_equal(list.files(dir), character())
 })
+
+test_that("cached() keeps a cache folder it creates out of Git", {
+  dir <- file.path(withr::local_tempdir(), "new", "cache")
+  ignore <- file.path(dir, ".gitignore")
+  suppressMessages(cached("a", 1, dir = dir))
+  expect_true("*" %in% readLines(ignore))
+
+  # deleted on purpose: it does not come back
+  unlink(ignore)
+  suppressMessages(cached("b", 2, dir = dir))
+  expect_false(file.exists(ignore))
+})
+
+test_that("cached() adds no .gitignore to a folder that exists already", {
+  dir <- withr::local_tempdir()
+  suppressMessages(cached("a", 1, dir = dir))
+  expect_false(file.exists(file.path(dir, ".gitignore")))
+})

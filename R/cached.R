@@ -61,8 +61,12 @@
 #' * S3 methods only registered with [registerS3method()], and not
 #'   defined as `generic.class` in the calling environment or the global
 #'   environment, are not followed.
-#' * The cache folder can hold row-level data: keep it out of version
-#'   control and shared folders.
+#' * A cache file can hold more than the value shows, such as the raw data
+#'   behind a fitted model or formula, and file paths in messages. When
+#'   `cached()` creates the cache folder, it adds a `.gitignore` file that
+#'   keeps everything in that folder out of Git. A folder that exists
+#'   already is left as it is. This does not cover files that are already
+#'   in Git, or other ways of sharing, such as Dropbox or a zip file.
 #'
 #' The idea combines depcache (hashing code with its dependencies), xfun's
 #' `cache_rds()` (named files, `rerun`) and targets (following functions).
@@ -174,7 +178,7 @@ cached <- function(
     warning = keep
   )
   took <- format(round(Sys.time() - start, 1))
-  dir.create(dir, recursive = TRUE, showWarnings = FALSE)
+  cache_create_dir(dir)
   saved <- list(
     value = value,
     fingerprint = fingerprint,
