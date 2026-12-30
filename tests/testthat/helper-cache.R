@@ -15,3 +15,15 @@ fake_key <- function(
 ) {
   cache_fingerprint(code, env, skip, follow, extra)
 }
+
+# Set variables in the global environment for one test. Code made with
+# script(...) is there too, as in a script of a user.
+local_global <- function(..., env = parent.frame()) {
+  values <- list(...)
+  list2env(values, globalenv())
+  withr::defer(
+    rm(list = intersect(names(values), ls(globalenv())), envir = globalenv()),
+    envir = env
+  )
+}
+script <- function(code) eval(substitute(code), globalenv())

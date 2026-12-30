@@ -106,6 +106,60 @@ test_that("a change inside a value changes its hash", {
   }
 })
 
+test_that("a function or formula counts by the variables around it", {
+  # n and unused are not in the nearest environment, but one further out
+  add <- function(n, unused = 0) {
+    helper <- function() n
+    list(
+      variable = (function() function(x) x + n)(),
+      through_a_function = (function() function(x) x + helper())(),
+      by_its_name = (function() function(x) do.call("helper", list()))(),
+      inside_a_list = list((function() list(function(x) x + n))()),
+      two_further = (function() (function() function(x) x + n)())(),
+      formula = (function() y ~ x + n)()
+    )
+  }
+  for (kind in names(add(1))) {
+    hash <- cache_hash(add(1)[[kind]])
+    expect_identical(cache_hash(add(1)[[kind]]), hash, label = kind)
+    expect_false(cache_hash(add(2)[[kind]]) == hash, label = kind)
+  }
+  # only what is used counts
+  expect_identical(cache_hash(add(1)$variable), cache_hash(add(1, 2)$variable))
+  # not a variable that is hidden by a nearer one
+  hidden <- function(n) (function(n) function(x) x + n)(1)
+  expect_identical(cache_hash(hidden(1)), cache_hash(hidden(2)))
+})
+
+test_that("without variables further out, the key stays what it was", {
+  add <- function(n) list(function(x) x + n, y ~ x + n)
+  for (value in add(1)) {
+    expect_length(cache_content(value, new.env()), 2)
+  }
+})
+
+test_that("functions that find each other further out end", {
+  make <- function(n) {
+    even <- (function() function(x) if (x == 0) n else odd(x - 1))()
+    odd <- (function() function(x) if (x == 0) 0 else even(x - 1))()
+    list((function() function(x) even(x))())
+  }
+  expect_identical(cache_hash(make(1)), cache_hash(make(1)))
+  expect_false(cache_hash(make(1)) == cache_hash(make(2)))
+})
+
+test_that("a function can be made where an argument is not given, or with ...", {
+  make <- function(a, b, ...) function(x) x
+  expect_identical(cache_hash(make(1)), cache_hash(make(1)))
+  hashes <- c(
+    cache_hash(make(1)),
+    cache_hash(make(1, 2)),
+    cache_hash(make(1, 2, 3)),
+    cache_hash(make(1, 2, 4))
+  )
+  expect_length(unique(hashes), 4)
+})
+
 test_that("S4 and reference class objects count by their content", {
   methods::setClass("CachedHome", representation(home = "environment"))
   withr::defer(methods::removeClass("CachedHome"))
@@ -159,4 +213,45 @@ test_that("cache_hash() leaves the value as it was", {
   expect_identical(list(formula, object), before)
   expect_true(methods::validObject(object))
   expect_s3_class(formula, "formula")
+})
+
+test_that("a function in a list counts by what it uses from a script", {
+  local_global(cached_k = 1, cached_helper = script(function(x) x * cached_k))
+  made <- list(
+    variable = script(list(function(x) x + cached_k)),
+    function_and_its_variable = script(list(function(x) cached_helper(x))),
+    by_its_name = script(list(function(x) do.call("cached_helper", list(x)))),
+    formula = script(y ~ cached_helper(x)),
+    nested = script((function() list(function(x) x + cached_k))())
+  )
+  before <- vapply(made, cache_hash, "")
+  expect_identical(vapply(made, cache_hash, ""), before)
+  # skip leaves a name out
+  skip <- list2env(list(cached_k = TRUE))
+  skipped <- cache_hash(made$variable, skip)
+  local_global(cached_k = 2)
+  for (kind in names(made)) {
+    expect_false(cache_hash(made[[kind]]) == before[[kind]], label = kind)
+  }
+  expect_identical(cache_hash(made$variable, skip), skipped)
+})
+
+test_that("a global variable with the name of a column or of package code", {
+  local_global(cached_k = 1)
+  column <- script(y ~ x + cached_k)
+  # as made by a function of a package: it never uses the global one
+  frame <- new.env(parent = asNamespace("stats"))
+  in_package <- eval(quote(function(x) x + cached_k), frame)
+  before <- c(cache_hash(column), cache_hash(list(in_package)))
+  local_global(cached_k = 2)
+  expect_identical(c(cache_hash(column), cache_hash(list(in_package))), before)
+})
+
+test_that("code counts without the references that RStudio keeps", {
+  read <- function(text) {
+    eval(parse(text = text, keep.source = TRUE)[[1]], new.env())
+  }
+  code <- read("quote({ x + 1 })")
+  expect_identical(cache_hash(code), cache_hash(read("\n\nquote({ x  +  1 })")))
+  expect_false(cache_hash(code) == cache_hash(read("quote({ x + 2 })")))
 })

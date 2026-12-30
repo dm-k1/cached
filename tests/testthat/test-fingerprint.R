@@ -12,6 +12,45 @@ test_that("cache_changed() names what is different, new or gone", {
   expect_equal(cache_changed(old, rev(old)), character())
 })
 
+test_that("a variable with the name of a part of the key counts too", {
+  for (name in c("settings", "extra", "the code", "random number state")) {
+    local({
+      code <- as.name(name)
+      assign(name, 1)
+      key <- fake_key(code, environment(), extra = "file")
+      assign(name, 2)
+      new <- fake_key(code, environment(), extra = "file")
+      expect_equal(cache_changed(key, new), paste(name, "(variable)"))
+      # the part of the key itself still counts
+      new <- fake_key(code, environment(), extra = "other file")
+      expect_true("extra" %in% cache_changed(key, new))
+    })
+  }
+  settings <- function() 1
+  key <- fake_key(quote(settings()))
+  settings <- function() 2
+  new <- fake_key(quote(settings()))
+  expect_equal(cache_changed(key, new), "settings (function)")
+})
+
+test_that("parts that would get the same name all count", {
+  same <- list(a = "1", b = "2", a = "1")
+  expect_equal(cache_unique_parts(same), list(a = "1", b = "2"))
+  # all three, or a change from 1, 1, 3 to 1, 3, 3 would not be seen
+  different <- list(a = "1", b = "2", a = "1", a = "3")
+  expect_equal(
+    cache_unique_parts(different),
+    list(a = "1", b = "2", "a 2" = "1", "a 3" = "3")
+  )
+})
+
+test_that("an argument that is not given can be in the code", {
+  key <- function(a, b) fake_key(quote(if (missing(b)) a else a + b))
+  expect_identical(key(1), key(1))
+  expect_equal(cache_changed(key(1), key(1, 2)), "b")
+  expect_equal(cache_changed(key(1), key(1, NULL)), "b")
+})
+
 test_that("the settings that can change results count", {
   key <- fake_key(quote(1))
   changed <- function() cache_changed(key, fake_key(quote(1)))
@@ -56,6 +95,32 @@ test_that("the random number state counts only without set.seed()", {
     stats::runif(1)
   }))
   expect_equal(again, fixed)
+})
+
+test_that("the values in ... count when the code uses them", {
+  key <- function(...) fake_key(quote(sum(...)))
+  expect_no_warning(before <- key(1, 2))
+  expect_identical(key(1, 2), before)
+  expect_equal(cache_changed(before, key(1, 3)), "...")
+  expect_equal(cache_changed(before, key(1, b = 2)), "...")
+  expect_equal(cache_changed(before, key()), "...")
+  second <- function(...) fake_key(quote(..2))
+  expect_equal(cache_changed(second(1, 2), second(1, 3)), "...")
+  number <- function(...) fake_key(quote(...length()))
+  expect_equal(cache_changed(number(1), number(1, 2)), "...")
+  unused <- function(...) fake_key(quote(1 + 1))
+  expect_identical(unused(1), unused(2))
+})
+
+test_that("skip also holds for a function in a list", {
+  n <- 1
+  functions <- list((function() function(x) x + n)())
+  key <- function(skip) fake_key(quote(functions), skip = skip)
+  counted <- key(NULL)
+  skipped <- key("n")
+  n <- 2
+  expect_equal(cache_changed(counted, key(NULL)), "functions")
+  expect_identical(key("n"), skipped)
 })
 
 test_that("functions count by code, defaults and the functions they call", {
@@ -167,6 +232,40 @@ test_that("S4 methods for the generics the code calls count", {
   power <- 2
   set_method(function(shape) 0 * shape@side^power)
   expect_equal(changed(), "cached_area")
+})
+
+test_that("the variables of each S4 method count, also of the third", {
+  where <- globalenv()
+  classes <- c("CachedOne", "CachedTwo", "CachedThree")
+  for (class in classes) {
+    methods::setClass(class, representation(x = "numeric"), where = where)
+  }
+  withr::defer(
+    for (class in classes) {
+      methods::removeClass(class, where = where)
+    }
+  )
+  methods::setGeneric(
+    "cached_size",
+    function(object) standardGeneric("cached_size"),
+    where = where
+  )
+  withr::defer(methods::removeGeneric("cached_size", where = where))
+  # methods with the same code, each with its own n
+  set_method <- function(class, n) {
+    force(n)
+    size <- function(object) n
+    methods::setMethod("cached_size", class, size, where = where)
+  }
+  for (class in classes) {
+    set_method(class, 1)
+  }
+  for (class in classes) {
+    key <- fake_key(quote(cached_size(1)))
+    set_method(class, 2)
+    changed <- cache_changed(key, fake_key(quote(cached_size(1))))
+    expect_gt(length(changed), 0, label = class)
+  }
 })
 
 test_that("a package counts by its version, and its commit if it has one", {

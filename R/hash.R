@@ -10,14 +10,18 @@ cache_function_hash <- function(functions) {
 
 # rlang::hash() of an environment depends on its address, which changes
 # with every session and not with its content. Hash a copy in which each
-# environment is replaced by its content.
-cache_hash <- function(value) {
-  rlang::hash(cache_content(value, new.env()))
+# environment is replaced by its content. `seen` is the one of
+# cache_dependencies(), for the names to skip.
+cache_hash <- function(value, seen = NULL) {
+  visited <- new.env()
+  visited$seen <- seen
+  rlang::hash(cache_content(value, visited))
 }
 
 # The value with its environments (also inside lists, attributes and function
-# environments) replaced by their content. `visited` holds the environments met
-# so far. A value without any stays as it is, so keys saved earlier stay valid.
+# environments) replaced by their content. `visited` holds the environments, and
+# the variables around functions, met so far. A value without any stays as it
+# is, so keys saved earlier stay valid.
 cache_content <- function(value, visited) {
   if (is.environment(value)) {
     return(cache_environment_content(value, visited))
@@ -29,7 +33,9 @@ cache_content <- function(value, visited) {
     } else {
       paste("package", package)
     }
-    return(list(deparse(value), home))
+    names <- if (is.null(package)) cache_find_names(value)[[1]]$names
+    around <- cache_around_content(names, environment(value), visited)
+    return(c(list(deparse(value), home), around))
   }
   if (typeof(value) == "externalptr") {
     # What a pointer points to cannot be read, so it counts as changed in every
@@ -39,6 +45,12 @@ cache_content <- function(value, visited) {
   }
 
   attrs <- cache_attributes(value)
+  around <- NULL
+  made_in <- attrs[[".Environment"]]
+  if (inherits(value, "formula") && is.environment(made_in)) {
+    names <- unique(all.names(value))
+    around <- cache_around_content(names, made_in, visited, formula = TRUE)
+  }
   if (is.list(value) || is.pairlist(value)) {
     value <- lapply(unclass(value), cache_content, visited = visited)
   } else if (cache_has_address(value)) {
@@ -53,7 +65,47 @@ cache_content <- function(value, visited) {
   if (!is.null(attrs)) {
     attrs <- lapply(attrs, cache_content, visited = visited)
   }
-  list(value, attrs)
+  c(list(value, attrs), around)
+}
+
+# The content of an environment is only what is in it, while a function or
+# formula can also use what is in the ones around it, when it was made by a
+# function inside a function. This gives the variables of those environments
+# that are used, as a list of one list; NULL if there are none, so keys saved
+# earlier stay valid.
+#
+# What is in the global environment counts too, but not for code of a package:
+# there it would be found by accident. For a formula only functions count: its
+# other names are mostly columns, which a variable can share its name with.
+cache_around_content <- function(names, env, visited, formula = FALSE) {
+  if (length(names) == 0) {
+    return(NULL)
+  }
+  in_package <- isNamespace(topenv(env))
+  content <- list()
+  for (name in names) {
+    home <- cache_find_home(name, env)
+    if (is.null(home) || isTRUE(visited$seen[[name]])) {
+      next
+    }
+    if (identical(home, globalenv())) {
+      if (in_package || (formula && !is.function(cache_get(name, home)))) {
+        next
+      }
+    } else if (identical(home, env) || nzchar(environmentName(home))) {
+      next
+    }
+    # functions can find each other this way, so each variable is taken once
+    variable <- list(name, home)
+    visit <- which(vapply(visited$variables, identical, NA, variable))
+    if (length(visit) > 0) {
+      content[[name]] <- paste("variable seen", visit)
+    } else {
+      visited$variables <- c(visited$variables, list(variable))
+      content[[name]] <- cache_content(cache_get(name, home), visited)
+    }
+  }
+  if (length(content) > 0) list(content)
 }
 
 # A named environment (global, package, namespace) as its name, another one as
@@ -75,10 +127,13 @@ cache_environment_content <- function(env, visited) {
     if (bindingIsActive(name, env)) {
       return("active binding")
     }
-    cache_content(get(name, envir = env, inherits = FALSE), visited)
+    cache_content(cache_get(name, env), visited)
   })
   list(names, content, cache_content(cache_attributes(env), visited))
 }
+
+# What R keeps with code when the option keep.source is on, as in RStudio
+cache_source_attributes <- c("srcref", "srcfile", "wholeSrcref")
 
 # Does the rlang::hash() of a value depend on an address: is there an
 # environment, function or pointer in it, also in its attributes or, for code,
@@ -92,18 +147,20 @@ cache_has_address <- function(value) {
     return(TRUE)
   }
   attrs <- attributes(value)
-  parts <- attrs[!names(attrs) %in% c("srcref", "srcfile", "wholeSrcref")]
+  parts <- attrs[!names(attrs) %in% cache_source_attributes]
   if (is.recursive(value)) {
     parts <- c(parts, as.list(unclass(value)))
   }
   any(vapply(parts, cache_has_address, NA))
 }
 
-# The attributes, without the pointers that data.table and S4 classes keep for
-# themselves: they differ in every session and say nothing about the content
+# The attributes, without what differs in every session and says nothing about
+# the content: the pointers that data.table and S4 classes keep for themselves,
+# and the references to source code
 cache_attributes <- function(value) {
   attrs <- attributes(value)
   own <- names(attrs) %in% c(".internal.selfref", "versionKey")
   pointer <- vapply(attrs, typeof, "") == "externalptr"
-  attrs[!(own & pointer)]
+  source <- names(attrs) %in% cache_source_attributes
+  attrs[!(own & pointer) & !source]
 }

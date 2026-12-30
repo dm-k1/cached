@@ -1,7 +1,15 @@
 # The key of a step: one hash per part that its code depends on
 
-# One hash per part the code depends on, named after that part
-cache_fingerprint <- function(code, env, skip, follow, extra) {
+# One hash per part the code depends on, named after that part. The names of
+# variables and functions come from the user, so they can meet the names that
+# parts have here: see cache_label() and cache_unique_parts().
+cache_fingerprint <- function(
+  code,
+  env,
+  skip = NULL,
+  follow = NULL,
+  extra = NULL
+) {
   follow <- sort(unique(follow)) # their order does not matter
   settings <- list(RNGkind(), getOption("mc.cores"), cache_r_version())
   parts <- list(
@@ -15,6 +23,10 @@ cache_fingerprint <- function(code, env, skip, follow, extra) {
     parts[["random number state"]] <- rlang::hash(seed)
   }
   wrapper <- function() NULL # the code as a function, for codetools
+  uses_dots <- any(grepl("^[.]{2}([.]|[0-9]+$)", all.names(code)))
+  if (uses_dots) {
+    formals(wrapper) <- alist(... = ) # or codetools warns
+  }
   body(wrapper) <- code
   environment(wrapper) <- env
   seen <- new.env() # names already handled, so each is hashed once
@@ -22,8 +34,34 @@ cache_fingerprint <- function(code, env, skip, follow, extra) {
     assign(name, TRUE, envir = seen)
   }
   parts <- c(parts, cache_dependencies(wrapper, seen, follow = follow))
-  parts <- parts[!duplicated(names(parts))]
-  parts$extra <- cache_hash(extra)
+  if (uses_dots) {
+    dots <- cache_name_parts("...", env, seen, "the code", follow)
+    parts <- c(parts, dots)
+  }
+  parts <- cache_unique_parts(parts)
+  parts$extra <- cache_hash(extra, seen)
+  parts
+}
+
+# The name of the part for a variable or function: its own name, unless a part
+# of the key that is always there has that name
+cache_label <- function(name, value) {
+  own <- c("the code", "settings", "random number state", "the seed", "extra")
+  if (!name %in% own) {
+    return(name)
+  }
+  paste0(name, if (is.function(value)) " (function)" else " (variable)")
+}
+
+# Parts are compared by name. Parts with the same name that are all the same
+# count once; if they differ, each gets a number, so none is left out.
+cache_unique_parts <- function(parts) {
+  first <- parts[match(names(parts), names(parts))]
+  differs <- names(parts)[!mapply(identical, parts, first)]
+  parts <- parts[!duplicated(names(parts)) | names(parts) %in% differs]
+  number <- stats::ave(seq_along(parts), names(parts), FUN = seq_along)
+  again <- number > 1
+  names(parts)[again] <- paste(names(parts), number)[again]
   parts
 }
 
@@ -128,7 +166,7 @@ cache_name_parts <- function(name, env, seen, owner, follow) {
   } else if (length(homes) > 0) {
     paste0(name, " (", owner, ")")
   } else {
-    name
+    cache_label(name, value)
   }
   methods <- NULL
   if (methods::is(value, "genericFunction")) {
@@ -146,7 +184,7 @@ cache_name_parts <- function(name, env, seen, owner, follow) {
     parts[[label]] <- cache_function_hash(c(list(value), methods))
     parts <- c(parts, cache_dependencies(value, seen, label, follow))
   } else {
-    parts[[label]] <- cache_hash(value)
+    parts[[label]] <- cache_hash(value, seen)
   }
   parts
 }
@@ -160,7 +198,7 @@ cache_find_object <- function(name, env, follow) {
   if (is.null(home)) {
     return(NULL)
   }
-  value <- get(name, envir = home, inherits = FALSE)
+  value <- cache_get(name, home)
   package <- cache_function_package(value)
   if (is.null(package) && isNamespace(env) && !identical(home, env)) {
     package <- cache_import_package(name, env)
@@ -176,6 +214,20 @@ cache_find_object <- function(name, env, follow) {
     followed = followed,
     inside = isNamespace(home) && getNamespaceName(home) %in% follow
   )
+}
+
+# The value of a name in env. The frame of a function can also hold an argument
+# that was not given, and `...`: these give a text and a list.
+cache_get <- function(name, env) {
+  # an object of a reference class is an environment too, but not for mget()
+  found <- mget(name, envir = as.environment(env))
+  if (rlang::is_missing(found[[1]])) {
+    return("argument not given")
+  }
+  if (typeof(found[[1]]) == "...") {
+    return(eval(quote(list(...)), env))
+  }
+  found[[1]]
 }
 
 # Is this no code of a package: a plain environment, where packages keep their
