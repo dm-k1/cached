@@ -26,8 +26,9 @@ says what changed.
 
 That makes it useful in scripts, R Markdown and Quarto documents and
 Jupyter notebooks: a fresh session, or a re-run where only a plot
-changed, does not redo the analysis, and a changed input never silently
-loads an old result.
+changed, does not redo the analysis, and a changed input runs the step
+again. See below for [what it does not
+follow](#what-it-does-not-follow).
 
 ## Installation
 
@@ -60,7 +61,7 @@ cached("mean_x", slow_mean(x), dir = dir) # computed and saved
 #> mean_x: computed (took 1 secs).
 #> [1] 5.5
 cached("mean_x", slow_mean(x), dir = dir) # loaded from the file
-#> mean_x: loaded from cache (computed 2026-12-29 04:03, took 1 secs).
+#> mean_x: loaded from cache (computed 2026-12-30 00:37, took 1 secs).
 #> [1] 5.5
 
 x <- 1:20
@@ -76,7 +77,7 @@ and packages:
 ``` r
 info <- cached_info("mean_x", dir = dir)
 info$computed
-#> [1] "2026-12-29 04:03:40 CET"
+#> [1] "2026-12-30 00:37:53 CET"
 info$parts
 #> [1] "the code"            "settings"            "random number state"
 #> [4] "slow_mean"           "package base"        "x"                  
@@ -98,7 +99,37 @@ tryCatch(
 #> [1] "x"
 ```
 
-`rerun = TRUE` runs the step on purpose.
+`rerun = TRUE` runs the step on purpose. If the change cannot affect the
+result, name it in `keep`. The saved value then counts as up to date,
+and `cached_info()` shows what was kept:
+
+``` r
+x <- as.numeric(1:20) # the same numbers, stored in another way
+cached("mean_x", slow_mean(x), dir = dir, keep = "x")
+#> mean_x: kept, although this changed: x.
+#> mean_x: loaded from cache (computed 2026-12-30 00:37, took 1 secs).
+#> [1] 10.5
+```
+
+`cached_changed()` only compares. It gives the names of what changed,
+and nothing when the saved value is up to date:
+
+``` r
+slow_mean <- function(x) mean(x)
+cached_changed("mean_x", slow_mean(x), dir = dir)
+#> [1] "slow_mean"
+```
+
+## Random numbers
+
+With `seed`, a step gives the same random numbers each time, and the
+random numbers after it continue as if the step was not there:
+
+``` r
+cached("draw", rnorm(2), dir = dir, seed = 1)
+#> draw: computed (took 0 secs).
+#> [1] -0.6264538  0.1836433
+```
 
 ## What it does not follow
 
@@ -113,6 +144,10 @@ inside a package, such as your own while you work on it, name it in
 `follow`, as in `follow = "mypackage"`: its functions then count by
 their code, and the packages they use by their versions.
 
+A package that is only used by a function inside a list does not count
+by its version. Name it in `extra`, as in
+`extra = packageVersion("stats")`.
+
 ## Keep the cache folder private
 
 A cache file can hold more than the value shows. A fitted model or a
@@ -121,8 +156,8 @@ file paths. So when `cached()` creates the cache folder, it adds a
 `.gitignore` file that keeps everything in that folder out of Git. To
 commit the cache on purpose, edit or delete that file.
 
-This does not cover a folder that existed already, files that are already
-in Git, or other ways of sharing, such as Dropbox or a zip file.
+This does not cover a folder that existed already, files that are
+already in Git, or other ways of sharing, such as Dropbox or a zip file.
 
 ## Related work
 

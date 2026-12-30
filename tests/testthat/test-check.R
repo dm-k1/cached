@@ -16,3 +16,21 @@ test_that("check_packages() takes NULL or installed packages", {
     "not installed: notapackage"
   )
 })
+
+test_that("check_seed() takes one whole number that set.seed() can use", {
+  for (seed in list(NULL, 0, -1, 1L, .Machine$integer.max)) {
+    expect_no_error(check_seed(seed, quote(1)))
+  }
+  for (seed in list(7.5, NA_real_, "1", c(1, 2), numeric(), 3e9, Inf)) {
+    expect_error(check_seed(seed, quote(1)), "whole number")
+  }
+  expect_error(check_seed(1, quote(set.seed(2))), "not both")
+  expect_no_error(check_seed(NULL, quote(set.seed(2))))
+})
+
+test_that("check_names() takes NULL or text", {
+  expect_no_error(check_names(NULL, "keep"))
+  expect_no_error(check_names(c("x", "the code"), "keep"))
+  expect_error(check_names(TRUE, "keep"), "`keep` must be")
+  expect_error(check_names(NA_character_, "keep"), "`keep` must be")
+})

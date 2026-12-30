@@ -12,12 +12,15 @@ cached(
   extra = NULL,
   dir = getOption("cached.dir", "cache"),
   on_change = c("rerun", "stop"),
-  follow = NULL
+  follow = NULL,
+  keep = NULL,
+  seed = NULL
 )
 }
 \arguments{
 \item{name}{Name of the step, used as the file name. Must be unique
-within \code{dir}.}
+within \code{dir}. It can have a folder in it, as in \code{"models/first"}, if that
+folder exists in \code{dir}.}
 
 \item{expr}{Code to run, usually a block in braces.}
 
@@ -43,6 +46,16 @@ runs the code in either case.}
 
 \item{follow}{Names of packages to look inside, such as your own package
 under development. They must be installed.}
+
+\item{keep}{Names of parts whose change does not matter, as the message
+gives them, such as \code{"package stats"} or \code{"the code"}. If nothing else
+changed, the saved value is loaded and counts as up to date from then on;
+\code{\link[=cached_info]{cached_info()}} shows what was kept. If something else changed too,
+\code{on_change} decides. While \code{keep} stays in the code, it accepts every
+later change of these parts too.}
+
+\item{seed}{A whole number to set the random seed with before the code
+runs. Not together with \code{\link[=set.seed]{set.seed()}} in the code.}
 }
 \value{
 The value of \code{expr}, computed or loaded.
@@ -70,14 +83,16 @@ package installed from GitHub its commit;
 \item the random number generator kind, the \code{mc.cores} option and the R
 version (major and minor: a patch update such as 4.6.1 to 4.6.2 keeps
 the saved values);
-\item the random number state, if the code does not call \code{\link[=set.seed]{set.seed()}};
+\item \code{seed}, or the random number state if there is no \code{seed} and the code does
+not call \code{\link[=set.seed]{set.seed()}};
 \item \code{extra}: anything else, such as \code{\link[tools:md5sum]{tools::md5sum()}} of an input file.
 }
 
 When the value is computed again, a message names the parts that
 changed. For steps too expensive to redo by accident, use
 \code{on_change = "stop"}: a change then gives an error, and the saved value
-stays.
+stays. Use \code{keep} for a change that cannot affect the value, and
+\code{\link[=cached_changed]{cached_changed()}} to see what changed without running anything.
 }
 \details{
 \itemize{
@@ -86,14 +101,23 @@ the value and shown again when it is loaded: first the output, then
 the messages and warnings, not interleaved.
 \item Variables assigned inside the braces stay there, and plots drawn
 inside them are not saved.
-\item Set the seed inside the braces. The random number state after the code
-is saved and restored on loading, so later code gets the same random
-numbers either way.
+\item For random numbers, use \code{seed}. The random numbers after the step then
+continue as if it was not there. With \code{\link[=set.seed]{set.seed()}} inside the braces
+instead, the random number state after the code is saved, and restored
+on loading. Either way later code gets the same random numbers whether
+the step ran or was loaded.
 \item Give each step its own \code{name}: two steps with one name keep replacing
 each other's file.
 \item Names used as column names (non-standard evaluation, as in \code{\link[=subset]{subset()}})
 count as variables if a variable with that name exists. Leave them out
 with \code{skip}.
+\item A function inside a list or an object counts by its code, by the
+variables and functions it uses, and by the environment it was made in. A
+package that only such a function uses is not followed: name its version
+in \code{extra}, as in \code{extra = packageVersion("stats")}.
+\item A formula counts by its code, by the functions it uses, and by the
+environment it was made in. The other names in it are mostly columns, so a
+variable in the global environment does not count: use \code{extra}.
 \item Environments, such as R6 and reference class objects, count by their
 content: changing a field reruns the step.
 \item Options other than \code{mc.cores} (such as \code{digits} or \code{contrasts}) are
@@ -107,6 +131,8 @@ functions, their S3 and S4 methods and the variables they use then
 count as well as its version; of the other packages they use, the
 versions count. Compiled code, and plain environments in which a package
 keeps its state, count by the version of the package only.
+\item An update of the rlang package from before 1.3.0 to 1.3.0 or newer changes
+how values are compared, so every step runs again, once.
 \item S3 methods only registered with \code{\link[=registerS3method]{registerS3method()}}, and not
 defined as \code{generic.class} in the calling environment or the global
 environment, are not followed.
@@ -140,10 +166,12 @@ cached("mean_x", slow_mean(x), dir = dir)
 unlink(dir, recursive = TRUE)
 }
 \seealso{
+\code{\link[=cached_changed]{cached_changed()}} to compare without running, and
 \code{\link[=cached_info]{cached_info()}} to see when and with which R and packages a
 saved value was computed.
 
 Other caching:
+\code{\link[=cached_changed]{cached_changed()}},
 \code{\link[=cached_info]{cached_info()}}
 }
 \concept{caching}

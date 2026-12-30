@@ -26,3 +26,34 @@ check_packages <- function(x, arg, call = rlang::caller_env()) {
     )
   }
 }
+
+# Errors unless x is NULL or text.
+check_names <- function(x, arg, call = rlang::caller_env()) {
+  if (!is.null(x) && !(rlang::is_character(x) && !anyNA(x))) {
+    cli::cli_abort(
+      "{.arg {arg}} must be {.code NULL} or names of parts that changed.",
+      call = call
+    )
+  }
+}
+
+# Errors unless seed is NULL or one whole number that set.seed() can use, and
+# the code sets no seed itself.
+check_seed <- function(seed, code, call = rlang::caller_env()) {
+  if (is.null(seed)) {
+    return(invisible())
+  }
+  whole <- rlang::is_integerish(seed, n = 1, finite = TRUE)
+  if (!whole || abs(seed) > .Machine$integer.max) {
+    cli::cli_abort(
+      "{.arg seed} must be {.code NULL} or one whole number.",
+      call = call
+    )
+  }
+  if ("set.seed" %in% all.names(code)) {
+    cli::cli_abort(
+      "Use {.arg seed} or {.fn set.seed} in the code, not both.",
+      call = call
+    )
+  }
+}

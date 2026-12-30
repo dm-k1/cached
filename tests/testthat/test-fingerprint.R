@@ -112,6 +112,15 @@ test_that("the values in ... count when the code uses them", {
   expect_identical(unused(1), unused(2))
 })
 
+test_that("with a seed, that counts and not the random number state", {
+  withr::local_seed(1)
+  key <- fake_key(quote(stats::runif(1)), seed = 1)
+  stats::runif(1)
+  expect_identical(fake_key(quote(stats::runif(1)), seed = 1L), key)
+  other <- fake_key(quote(stats::runif(1)), seed = 2)
+  expect_equal(cache_changed(key, other), "the seed")
+})
+
 test_that("skip also holds for a function in a list", {
   n <- 1
   functions <- list((function() function(x) x + n)())

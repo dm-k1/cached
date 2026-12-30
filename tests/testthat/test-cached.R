@@ -177,6 +177,9 @@ test_that("the errors of cached() say what is wrong and what to do", {
     cached("a", 1, on_change = "other")
     cached("a", 1, follow = 1)
     cached("a", 1, follow = c("stats", "notapackage"))
+    cached("a", 1, keep = TRUE)
+    cached("a", 1, seed = 7.5)
+    cached("a", set.seed(1), seed = 1)
   })
   expect_equal(list.files(), character())
 
@@ -187,6 +190,7 @@ test_that("the errors of cached() say what is wrong and what to do", {
   expect_snapshot(error = TRUE, {
     cached("a", x, on_change = "stop")
     cached("b", x, on_change = "stop")
+    cached("models/a", 1)
   })
 })
 
@@ -200,4 +204,86 @@ test_that("cached() keeps a cache folder it creates out of Git", {
   unlink(ignore)
   suppressMessages(cached("b", 2, dir = dir))
   expect_false(file.exists(ignore))
+})
+
+test_that("a run starts only when the result can be saved", {
+  dir <- local_cache()
+  ran <- FALSE
+  expect_error(cached("models/a", ran <<- TRUE), "does not exist")
+  expect_false(ran)
+  expect_equal(list.files(dir), character())
+  dir.create(file.path(dir, "models"))
+  suppressMessages(cached("models/a", 1))
+  expect_message(cached("models/a", 1), "loaded")
+
+  skip_on_os("windows")
+  skip_if(Sys.info()[["user"]] == "root")
+  Sys.chmod(file.path(dir, "models"), "555")
+  withr::defer(Sys.chmod(file.path(dir, "models"), "755"))
+  expect_error(cached("models/b", ran <<- TRUE), "cannot save")
+  expect_false(ran)
+})
+
+test_that("with a seed, a step leaves the random numbers as they were", {
+  local_cache()
+  withr::local_seed(1)
+  expected <- withr::with_seed(5, stats::rnorm(2))
+  before <- .Random.seed
+  run <- function(...) {
+    suppressMessages(cached("s", stats::rnorm(2), seed = 5, ...))
+  }
+  expect_equal(run(), expected)
+  expect_identical(.Random.seed, before)
+  expect_message(
+    value <- cached("s", stats::rnorm(2), seed = 5),
+    "loaded"
+  )
+  expect_equal(value, expected)
+  expect_identical(.Random.seed, before)
+
+  # also after an error, and when no random number was drawn yet
+  expect_error(cached("e", stop(stats::rnorm(1)), seed = 5))
+  expect_identical(.Random.seed, before)
+  rm(".Random.seed", envir = globalenv())
+  expect_equal(run(rerun = TRUE), expected)
+  expect_false(exists(".Random.seed", globalenv(), inherits = FALSE))
+})
+
+test_that("keep accepts the changes it names, and no others", {
+  dir <- local_cache()
+  x <- 1
+  y <- 1
+  run <- function(...) cached("k", c(x, y), ...)
+  suppressMessages(run())
+  x <- 2
+  expect_message(value <- run(keep = "x"), "kept, although this changed: x")
+  expect_equal(value, c(1, 1))
+  # from then on it is not a change any more, also without keep
+  expect_message(run(), "loaded")
+  # nor is what it was computed with
+  x <- 1
+  expect_message(run(), "loaded")
+
+  x <- 3
+  y <- 3
+  expect_error(run(keep = "x", on_change = "stop"), class = "cached_stop")
+  suppressMessages(expect_message(
+    value <- run(keep = "x"),
+    "rerun, changed: x and y"
+  ))
+  expect_equal(value, c(3, 3))
+  expect_equal(nrow(cached_info("k")$kept), 0)
+
+  # rerun wins, and keep does nothing without a change
+  expect_message(run(keep = "x"), "loaded")
+  x <- 4
+  expect_equal(suppressMessages(run(keep = "x", rerun = TRUE)), c(4, 3))
+})
+
+test_that("keep goes before on_change = \"stop\"", {
+  local_cache()
+  x <- 1
+  suppressMessages(cached("k", x))
+  x <- 2
+  expect_message(cached("k", x, on_change = "stop", keep = "x"), "kept")
 })

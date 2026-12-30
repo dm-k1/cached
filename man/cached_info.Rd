@@ -17,7 +17,9 @@ A list with \code{name}, \code{file}, \code{computed} (the start time),
 \code{duration}, \code{parts} (the names of the parts of the key), \code{versions}
 (the versions of the packages in the key, by package name; with
 the \code{RemoteSha} after a space when the package has one, such as the
-commit it was installed from) and \code{session} (a \code{sessionInfo} object;
+commit it was installed from), \code{kept} (a data frame with a row for each
+change that was accepted with \code{keep}: its \code{time} and the \code{part} that
+changed) and \code{session} (a \code{sessionInfo} object;
 \code{NULL} for files saved before version 0.1.0).
 }
 \description{
@@ -34,6 +36,9 @@ package the code does not use does not rerun the step.
 \code{versions} has the packages the code uses, which are part of the key. A
 package used with \code{::} is there too when it was not loaded yet, and so
 not in the session.
+
+After a change was accepted with the \code{keep} argument of \code{\link[=cached]{cached()}}, \code{parts}
+and \code{versions} still say what the value was computed with.
 }
 \examples{
 dir <- file.path(tempdir(), "cached-info-example")
@@ -49,6 +54,7 @@ unlink(dir, recursive = TRUE)
 }
 \seealso{
 Other caching:
-\code{\link[=cached]{cached()}}
+\code{\link[=cached]{cached()}},
+\code{\link[=cached_changed]{cached_changed()}}
 }
 \concept{caching}

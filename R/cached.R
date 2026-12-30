@@ -23,13 +23,15 @@
 #' * the random number generator kind, the `mc.cores` option and the R
 #'   version (major and minor: a patch update such as 4.6.1 to 4.6.2 keeps
 #'   the saved values);
-#' * the random number state, if the code does not call [set.seed()];
+#' * `seed`, or the random number state if there is no `seed` and the code does
+#'   not call [set.seed()];
 #' * `extra`: anything else, such as [tools::md5sum()] of an input file.
 #'
 #' When the value is computed again, a message names the parts that
 #' changed. For steps too expensive to redo by accident, use
 #' `on_change = "stop"`: a change then gives an error, and the saved value
-#' stays.
+#' stays. Use `keep` for a change that cannot affect the value, and
+#' [cached_changed()] to see what changed without running anything.
 #'
 #' @details
 #' * The printed output, messages and warnings of the code are saved with
@@ -37,14 +39,23 @@
 #'   the messages and warnings, not interleaved.
 #' * Variables assigned inside the braces stay there, and plots drawn
 #'   inside them are not saved.
-#' * Set the seed inside the braces. The random number state after the code
-#'   is saved and restored on loading, so later code gets the same random
-#'   numbers either way.
+#' * For random numbers, use `seed`. The random numbers after the step then
+#'   continue as if it was not there. With [set.seed()] inside the braces
+#'   instead, the random number state after the code is saved, and restored
+#'   on loading. Either way later code gets the same random numbers whether
+#'   the step ran or was loaded.
 #' * Give each step its own `name`: two steps with one name keep replacing
 #'   each other's file.
 #' * Names used as column names (non-standard evaluation, as in [subset()])
 #'   count as variables if a variable with that name exists. Leave them out
 #'   with `skip`.
+#' * A function inside a list or an object counts by its code, by the
+#'   variables and functions it uses, and by the environment it was made in. A
+#'   package that only such a function uses is not followed: name its version
+#'   in `extra`, as in `extra = packageVersion("stats")`.
+#' * A formula counts by its code, by the functions it uses, and by the
+#'   environment it was made in. The other names in it are mostly columns, so a
+#'   variable in the global environment does not count: use `extra`.
 #' * Environments, such as R6 and reference class objects, count by their
 #'   content: changing a field reruns the step.
 #' * Options other than `mc.cores` (such as `digits` or `contrasts`) are
@@ -58,6 +69,8 @@
 #'   count as well as its version; of the other packages they use, the
 #'   versions count. Compiled code, and plain environments in which a package
 #'   keeps its state, count by the version of the package only.
+#' * An update of the rlang package from before 1.3.0 to 1.3.0 or newer changes
+#'   how values are compared, so every step runs again, once.
 #' * S3 methods only registered with [registerS3method()], and not
 #'   defined as `generic.class` in the calling environment or the global
 #'   environment, are not followed.
@@ -72,7 +85,8 @@
 #' `cache_rds()` (named files, `rerun`) and targets (following functions).
 #'
 #' @param name Name of the step, used as the file name. Must be unique
-#'   within `dir`.
+#'   within `dir`. It can have a folder in it, as in `"models/first"`, if that
+#'   folder exists in `dir`.
 #' @param expr Code to run, usually a block in braces.
 #' @param rerun If `TRUE`, run the code even if a saved value is up to date.
 #'   Deleting the file has the same effect.
@@ -91,9 +105,18 @@
 #'   runs the code in either case.
 #' @param follow Names of packages to look inside, such as your own package
 #'   under development. They must be installed.
+#' @param keep Names of parts whose change does not matter, as the message
+#'   gives them, such as `"package stats"` or `"the code"`. If nothing else
+#'   changed, the saved value is loaded and counts as up to date from then on;
+#'   [cached_info()] shows what was kept. If something else changed too,
+#'   `on_change` decides. While `keep` stays in the code, it accepts every
+#'   later change of these parts too.
+#' @param seed A whole number to set the random seed with before the code
+#'   runs. Not together with [set.seed()] in the code.
 #' @return The value of `expr`, computed or loaded.
 #' @family caching
-#' @seealso [cached_info()] to see when and with which R and packages a
+#' @seealso [cached_changed()] to compare without running, and
+#'   [cached_info()] to see when and with which R and packages a
 #'   saved value was computed.
 #' @export
 #' @examples
@@ -121,23 +144,32 @@ cached <- function(
   extra = NULL,
   dir = getOption("cached.dir", "cache"),
   on_change = c("rerun", "stop"),
-  follow = NULL
+  follow = NULL,
+  keep = NULL,
+  seed = NULL
 ) {
   check_string(name, "name")
   check_string(dir, "dir")
   on_change <- rlang::arg_match(on_change)
   check_packages(follow, "follow")
+  check_names(keep, "keep")
   code <- substitute(expr)
+  check_seed(seed, code)
   env <- parent.frame()
   file <- file.path(dir, paste0(name, ".rds"))
-  fingerprint <- cache_fingerprint(code, env, skip, follow, extra)
+  fingerprint <- cache_fingerprint(code, env, skip, follow, extra, seed)
 
   if (!rerun && file.exists(file)) {
     saved <- cache_read(file)
     readable <- !is.null(saved)
     # NULL: not known, because the file cannot be read
-    changed <- if (readable) cache_changed(saved$fingerprint, fingerprint)
+    changed <- if (readable) cache_changed_since(saved, fingerprint)
     if (readable && length(changed) == 0) {
+      cache_show(name, saved)
+      return(saved$value)
+    }
+    if (readable && all(changed %in% keep)) {
+      cache_keep(name, saved, fingerprint, changed, file, dir)
       cache_show(name, saved)
       return(saved$value)
     }
@@ -149,7 +181,8 @@ cached <- function(
     }
   }
 
-  result <- cache_run(code, env)
+  cache_check_save(file, dir)
+  result <- cache_run(code, env, seed)
   result$fingerprint <- fingerprint
   result$session <- utils::sessionInfo()
   if (!cache_save(result, file, dir)) {
@@ -165,9 +198,43 @@ cache_read <- function(file) {
   tryCatch(readRDS(file), error = function(e) NULL)
 }
 
+# The names of the parts that changed since a value was saved. After a change
+# that was kept, the parts it was computed with are still right too.
+cache_changed_since <- function(saved, fingerprint) {
+  changed <- cache_changed(saved$fingerprint, fingerprint)
+  computed_with <- saved$computed_with
+  if (!is.null(computed_with)) {
+    if (length(cache_changed(computed_with, fingerprint)) == 0) {
+      return(character())
+    }
+  }
+  changed
+}
+
+# Give a saved value the new key, and record which parts changed and what it
+# was computed with
+cache_keep <- function(name, saved, fingerprint, changed, file, dir) {
+  if (is.null(saved$computed_with)) {
+    saved$computed_with <- saved$fingerprint
+  }
+  saved$fingerprint <- fingerprint
+  kept <- data.frame(time = Sys.time(), part = changed)
+  saved$kept <- rbind(saved$kept, kept)
+  if (!cache_save(saved, file, dir)) {
+    cli::cli_warn("{name}: could not save in {.file {file}} what was kept.")
+  }
+  cli::cli_inform("{name}: kept, although this changed: {changed}.")
+}
+
 # Run the code in an environment of its own. Its output shows while it runs,
-# and is kept with its messages and warnings, to show again later.
-cache_run <- function(code, env) {
+# and is kept with its messages and warnings, to show again later. With a seed
+# the random number state is put back afterwards, so there is none to keep.
+cache_run <- function(code, env, seed = NULL) {
+  if (!is.null(seed)) {
+    before <- get0(".Random.seed", envir = globalenv())
+    on.exit(cache_restore_seed(before, remove = TRUE))
+    set.seed(seed)
+  }
   kept <- new.env()
   kept$conditions <- list()
   keep <- function(condition) {
@@ -184,12 +251,35 @@ cache_run <- function(code, env) {
   )
   list(
     value = value,
-    seed = get0(".Random.seed", envir = globalenv()),
+    seed = if (is.null(seed)) get0(".Random.seed", envir = globalenv()),
     time = start,
     duration = format(round(Sys.time() - start, 1)),
     output = output,
     conditions = kept$conditions
   )
+}
+
+# Errors if the result cannot be saved, before the code runs for nothing
+cache_check_save <- function(file, dir, call = rlang::caller_env()) {
+  cache_create_dir(dir)
+  folder <- dirname(file)
+  test <- tempfile(tmpdir = folder)
+  on.exit(unlink(test))
+  if (!dir.exists(folder)) {
+    cli::cli_abort(
+      c(
+        "Not run: the folder {.file {folder}} does not exist.",
+        i = "Create it, or use a {.arg name} without a slash."
+      ),
+      call = call
+    )
+  }
+  if (!suppressWarnings(file.create(test))) {
+    cli::cli_abort(
+      "Not run: cannot save in the folder {.file {folder}}.",
+      call = call
+    )
+  }
 }
 
 # Save to a temporary file first, so an interrupted save leaves no broken cache
@@ -225,7 +315,10 @@ cache_stop <- function(name, file, changed = NULL, call = rlang::caller_env()) {
       i = paste(
         "To run it and replace the saved value, use {.code rerun = TRUE}",
         "or delete {.file {file}}."
-      )
+      ),
+      i = if (!is.null(changed)) {
+        "If the change cannot affect the value, name it in {.arg keep}."
+      }
     ),
     class = "cached_stop",
     name = name,
@@ -261,9 +354,13 @@ cache_replay <- function(output, conditions) {
   }
 }
 
-cache_restore_seed <- function(seed) {
+# Put a random number state back. Without one, `remove` goes back to a session
+# in which no random number was drawn yet.
+cache_restore_seed <- function(seed, remove = FALSE) {
+  global <- globalenv()
   if (!is.null(seed)) {
-    global <- globalenv()
     global$.Random.seed <- seed
+  } else if (remove) {
+    rm(".Random.seed", envir = global)
   }
 }

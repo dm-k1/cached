@@ -31,8 +31,8 @@ what changed.
 
 That makes it useful in scripts, R Markdown and Quarto documents and
 Jupyter notebooks: a fresh session, or a re-run where only a plot changed,
-does not redo the analysis, and a changed input never silently loads an
-old result.
+does not redo the analysis, and a changed input runs the step again.
+See below for [what it does not follow](#what-it-does-not-follow).
 
 ## Installation
 
@@ -91,7 +91,31 @@ tryCatch(
 )
 ```
 
-`rerun = TRUE` runs the step on purpose.
+`rerun = TRUE` runs the step on purpose. If the change cannot affect the
+result, name it in `keep`. The saved value then counts as up to date, and
+`cached_info()` shows what was kept:
+
+```{r keep}
+x <- as.numeric(1:20) # the same numbers, stored in another way
+cached("mean_x", slow_mean(x), dir = dir, keep = "x")
+```
+
+`cached_changed()` only compares. It gives the names of what changed, and
+nothing when the saved value is up to date:
+
+```{r changed}
+slow_mean <- function(x) mean(x)
+cached_changed("mean_x", slow_mean(x), dir = dir)
+```
+
+## Random numbers
+
+With `seed`, a step gives the same random numbers each time, and the random
+numbers after it continue as if the step was not there:
+
+```{r seed}
+cached("draw", rnorm(2), dir = dir, seed = 1)
+```
 
 ```{r, include = FALSE}
 unlink(dir, recursive = TRUE)
@@ -109,6 +133,9 @@ Functions from packages count by the version of their package. To look
 inside a package, such as your own while you work on it, name it in
 `follow`, as in `follow = "mypackage"`: its functions then count by their
 code, and the packages they use by their versions.
+
+A package that is only used by a function inside a list does not count by its
+version. Name it in `extra`, as in `extra = packageVersion("stats")`.
 
 ## Keep the cache folder private
 

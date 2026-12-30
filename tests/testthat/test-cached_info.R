@@ -50,6 +50,30 @@ test_that("cached_info() gives the versions of the packages the code uses", {
   expect_length(cached_info("used")$versions, 0)
 })
 
+test_that("cached_info() says what was kept, and what it was computed with", {
+  dir <- local_cache()
+  file <- file.path(dir, "k.rds")
+  x <- 1
+  run <- function(...) suppressMessages(cached("k", cli::ansi_strip(x), ...))
+  run()
+  none <- cached_info("k")$kept
+  expect_equal(dim(none), c(0, 2))
+
+  # as if it was computed with an older cli
+  saved <- readRDS(file)
+  saved$fingerprint[["package cli"]] <- "1.0"
+  saveRDS(saved, file)
+  run(keep = "package cli")
+  x <- 2
+  run(keep = "x")
+  info <- cached_info("k")
+  expect_equal(info$versions[["cli"]], "1.0")
+  expect_equal(info$kept$part, c("package cli", "x"))
+  expect_s3_class(info$kept$time, "POSIXct")
+  expect_equal(lapply(none, class), lapply(info$kept, class))
+  expect_equal(info$computed, saved$time)
+})
+
 test_that("the errors of cached_info() say what is wrong", {
   withr::local_options(cached.dir = NULL)
   expect_snapshot(error = TRUE, {

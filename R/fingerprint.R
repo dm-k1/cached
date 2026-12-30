@@ -8,7 +8,8 @@ cache_fingerprint <- function(
   env,
   skip = NULL,
   follow = NULL,
-  extra = NULL
+  extra = NULL,
+  seed = NULL
 ) {
   follow <- sort(unique(follow)) # their order does not matter
   settings <- list(RNGkind(), getOption("mc.cores"), cache_r_version())
@@ -16,11 +17,13 @@ cache_fingerprint <- function(
     "the code" = rlang::hash(deparse(code)),
     settings = rlang::hash(settings)
   )
-  # without set.seed() in the code, its random numbers depend on the
-  # random number state before it
-  if (!"set.seed" %in% all.names(code)) {
-    seed <- get0(".Random.seed", envir = globalenv())
-    parts[["random number state"]] <- rlang::hash(seed)
+  # without a seed, the random numbers of the code depend on the random number
+  # state before it
+  if (!is.null(seed)) {
+    parts[["the seed"]] <- rlang::hash(as.integer(seed))
+  } else if (!"set.seed" %in% all.names(code)) {
+    state <- get0(".Random.seed", envir = globalenv())
+    parts[["random number state"]] <- rlang::hash(state)
   }
   wrapper <- function() NULL # the code as a function, for codetools
   uses_dots <- any(grepl("^[.]{2}([.]|[0-9]+$)", all.names(code)))

@@ -11,9 +11,10 @@ fake_key <- function(
   env = parent.frame(),
   skip = NULL,
   follow = NULL,
-  extra = NULL
+  extra = NULL,
+  seed = NULL
 ) {
-  cache_fingerprint(code, env, skip, follow, extra)
+  cache_fingerprint(code, env, skip, follow, extra, seed)
 }
 
 # Set variables in the global environment for one test. Code made with
