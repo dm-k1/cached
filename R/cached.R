@@ -113,7 +113,6 @@
 #' cached("mean_x", slow_mean(x), dir = dir)
 #'
 #' unlink(dir, recursive = TRUE)
-
 cached <- function(
   name,
   expr,
@@ -131,44 +130,50 @@ cached <- function(
   code <- substitute(expr)
   env <- parent.frame()
   file <- file.path(dir, paste0(name, ".rds"))
-  fingerprint <- cache_fingerprint(code, env, skip, sort(unique(follow)))
-  fingerprint$extra <- cache_hash(extra)
+  fingerprint <- cache_fingerprint(code, env, skip, follow, extra)
 
-  # an unreadable file (e.g. from an older R version) counts as no file,
-  # unless on_change = "stop"
-  saved <- NULL
-  if (file.exists(file)) {
-    saved <- tryCatch(readRDS(file), error = function(e) NULL)
-    if (is.null(saved) && !rerun && on_change == "stop") {
-      cache_stop(name, file)
-    }
-  }
-  if (!rerun && !is.null(saved)) {
-    changed <- cache_changed(saved$fingerprint, fingerprint)
-    if (length(changed) == 0) {
-      cache_restore_seed(saved$seed)
-      computed <- format(saved$time, "%Y-%m-%d %H:%M") # nolint: object_usage_linter. Used in the message.
-      took <- saved$duration
-      cli::cli_inform(
-        "{name}: loaded from cache (computed {computed}, took {took})."
-      )
-      cache_replay(saved$output, saved$conditions)
+  if (!rerun && file.exists(file)) {
+    saved <- cache_read(file)
+    readable <- !is.null(saved)
+    # NULL: not known, because the file cannot be read
+    changed <- if (readable) cache_changed(saved$fingerprint, fingerprint)
+    if (readable && length(changed) == 0) {
+      cache_show(name, saved)
       return(saved$value)
     }
     if (on_change == "stop") {
       cache_stop(name, file, changed)
     }
-    cli::cli_inform("{name}: rerun, changed: {changed}.")
+    if (readable) {
+      cli::cli_inform("{name}: rerun, changed: {changed}.")
+    }
   }
 
-  start <- Sys.time()
-  # show the output while the code runs and keep a copy (split = TRUE),
-  # and keep the messages and warnings without stopping them
+  result <- cache_run(code, env)
+  result$fingerprint <- fingerprint
+  result$session <- utils::sessionInfo()
+  if (!cache_save(result, file, dir)) {
+    cli::cli_warn("{name}: could not save the cache file {.file {file}}.")
+  }
+  cli::cli_inform("{name}: computed (took {result$duration}).")
+  result$value
+}
+
+# What is in a cache file; NULL if it cannot be read, for example because it
+# comes from a newer R version
+cache_read <- function(file) {
+  tryCatch(readRDS(file), error = function(e) NULL)
+}
+
+# Run the code in an environment of its own. Its output shows while it runs,
+# and is kept with its messages and warnings, to show again later.
+cache_run <- function(code, env) {
   kept <- new.env()
   kept$conditions <- list()
   keep <- function(condition) {
     kept$conditions[[length(kept$conditions) + 1]] <- condition
   }
+  start <- Sys.time()
   output <- withCallingHandlers(
     utils::capture.output(
       value <- eval(code, new.env(parent = env)),
@@ -177,88 +182,88 @@ cached <- function(
     message = keep,
     warning = keep
   )
-  took <- format(round(Sys.time() - start, 1))
-  cache_create_dir(dir)
-  saved <- list(
+  list(
     value = value,
-    fingerprint = fingerprint,
     seed = get0(".Random.seed", envir = globalenv()),
     time = start,
-    duration = took,
+    duration = format(round(Sys.time() - start, 1)),
     output = output,
-    conditions = kept$conditions,
-    session = utils::sessionInfo()
+    conditions = kept$conditions
   )
-  # write to a temporary file first, so an interrupted save leaves no
-  # broken cache file behind
-  temporary <- tempfile(tmpdir = dir, fileext = ".rds")
-  saveRDS(saved, temporary)
-  if (!file.rename(temporary, file)) {
-    unlink(temporary)
-    cli::cli_warn("{name}: could not save the cache file {.file {file}}.")
-  }
-  cli::cli_inform("{name}: computed (took {took}).")
-  value
 }
 
-#' What a cache file was computed with
-#'
-#' @description
-#' `cached_info()` reads a file saved by [cached()] without running
-#' anything: when the value was computed, how long that took, which parts
-#' its key holds, and the session it was computed in ([sessionInfo()]: R
-#' version, platform, BLAS and LAPACK, and the versions of the loaded
-#' packages). Use it to see which setup produced a saved result, for
-#' example when a number differs between two runs of an analysis.
-#'
-#' The session is a record only: it is not part of the key, so updating a
-#' package the code does not use does not rerun the step.
-#'
-#' `versions` has the packages the code uses, which are part of the key. A
-#' package used with `::` is there too when it was not loaded yet, and so
-#' not in the session.
-#'
-#' @param name Name of the step, as given to [cached()].
-#' @param dir Folder for the cache files. Defaults to the `cached.dir`
-#'   option, or `"cache"`.
-#' @return A list with `name`, `file`, `computed` (the start time),
-#'   `duration`, `parts` (the names of the parts of the key), `versions`
-#'   (the versions of the packages in the key, by package name; with
-#'   the `RemoteSha` after a space when the package has one, such as the
-#'   commit it was installed from) and `session` (a `sessionInfo` object;
-#'   `NULL` for files saved before version 0.1.0).
-#' @family caching
-#' @export
-#' @examples
-#' dir <- file.path(tempdir(), "cached-info-example")
-#' x <- 1:10
-#' cached("mean_x", mean(x), dir = dir)
-#' info <- cached_info("mean_x", dir = dir)
-#' info$computed
-#' info$parts
-#' info$versions
-#' info$session
-#'
-#' unlink(dir, recursive = TRUE)
-cached_info <- function(name, dir = getOption("cached.dir", "cache")) {
-  check_string(name, "name")
-  check_string(dir, "dir")
-  file <- file.path(dir, paste0(name, ".rds"))
-  if (!file.exists(file)) {
-    cli::cli_abort("No cache file {.file {file}}.")
+# Save to a temporary file first, so an interrupted save leaves no broken cache
+# file. Returns whether it worked.
+cache_save <- function(result, file, dir) {
+  cache_create_dir(dir)
+  temporary <- tempfile(tmpdir = dir, fileext = ".rds")
+  on.exit(unlink(temporary))
+  saveRDS(result, temporary)
+  file.rename(temporary, file)
+}
+
+# Do again what running the code did, besides giving its value: the random
+# number state after it, its output, and its messages and warnings
+cache_show <- function(name, saved) {
+  cache_restore_seed(saved$seed)
+  when <- format(saved$time, "%Y-%m-%d %H:%M") # nolint: object_usage_linter.
+  cli::cli_inform(
+    "{name}: loaded from cache (computed {when}, took {saved$duration})."
+  )
+  cache_replay(saved$output, saved$conditions)
+}
+
+# Error for on_change = "stop". changed is NULL if the file is unreadable.
+cache_stop <- function(name, file, changed = NULL, call = rlang::caller_env()) {
+  problem <- "{name}: not run again, changed: {changed}."
+  if (is.null(changed)) {
+    problem <- "{name}: not run, the saved file cannot be read."
   }
-  saved <- readRDS(file)
-  packages <- grep("^package ", names(saved$fingerprint), value = TRUE)
-  versions <- vapply(saved$fingerprint[packages], as.character, "")
-  names(versions) <- sub("^package ", "", packages)
-  list(
+  cli::cli_abort(
+    c(
+      problem,
+      i = paste(
+        "To run it and replace the saved value, use {.code rerun = TRUE}",
+        "or delete {.file {file}}."
+      )
+    ),
+    class = "cached_stop",
     name = name,
     file = file,
-    computed = saved$time,
-    duration = saved$duration,
-    parts = names(saved$fingerprint),
-    versions = versions,
-    # files saved before session info was kept have none
-    session = saved$session
+    changed = changed,
+    call = call
   )
+}
+
+# Create the cache folder, with a .gitignore that ignores everything in it.
+# A folder that exists already can hold other files, so it is left as it is.
+cache_create_dir <- function(dir) {
+  created <- dir.create(dir, recursive = TRUE, showWarnings = FALSE)
+  if (created) {
+    writeLines(
+      c("# Made by cached: cache files can hold raw data and file paths", "*"),
+      file.path(dir, ".gitignore")
+    )
+  }
+}
+
+# Show the kept output, then the kept messages and warnings
+cache_replay <- function(output, conditions) {
+  if (length(output) > 0) {
+    cat(output, sep = "\n")
+  }
+  for (condition in conditions) {
+    if (inherits(condition, "warning")) {
+      warning(conditionMessage(condition), call. = FALSE)
+    } else {
+      message(conditionMessage(condition), appendLF = FALSE)
+    }
+  }
+}
+
+cache_restore_seed <- function(seed) {
+  if (!is.null(seed)) {
+    global <- globalenv()
+    global$.Random.seed <- seed
+  }
 }

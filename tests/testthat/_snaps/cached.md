@@ -1,0 +1,48 @@
+# the errors of cached() say what is wrong and what to do
+
+    Code
+      cached(c("a", "b"), 1)
+    Condition
+      Error in `cached()`:
+      ! `name` must be a single non-empty string.
+    Code
+      cached("", 1)
+    Condition
+      Error in `cached()`:
+      ! `name` must be a single non-empty string.
+    Code
+      cached("a", 1, dir = NA)
+    Condition
+      Error in `cached()`:
+      ! `dir` must be a single non-empty string.
+    Code
+      cached("a", 1, on_change = "other")
+    Condition
+      Error in `cached()`:
+      ! `on_change` must be one of "rerun" or "stop", not "other".
+    Code
+      cached("a", 1, follow = 1)
+    Condition
+      Error in `cached()`:
+      ! `follow` must be `NULL` or package names.
+    Code
+      cached("a", 1, follow = c("stats", "notapackage"))
+    Condition
+      Error in `cached()`:
+      ! `follow` names packages that are not installed: notapackage.
+
+---
+
+    Code
+      cached("a", x, on_change = "stop")
+    Condition
+      Error in `cached()`:
+      ! a: not run again, changed: x.
+      i To run it and replace the saved value, use `rerun = TRUE` or delete 'cache/a.rds'.
+    Code
+      cached("b", x, on_change = "stop")
+    Condition
+      Error in `cached()`:
+      ! b: not run, the saved file cannot be read.
+      i To run it and replace the saved value, use `rerun = TRUE` or delete 'cache/b.rds'.
+

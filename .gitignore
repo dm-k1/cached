@@ -2,3 +2,7 @@ docs
 scratch/
 cache/
 notes/
+*.Rproj
+.Rproj.user
+tests/testthat/_problems/
+tests/testthat/testthat-problems.rds
