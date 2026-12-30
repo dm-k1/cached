@@ -9,7 +9,9 @@ The session is a record only: it is not part of the key, so updating a
 package the code does not use does not rerun the step.
 versions has the packages the code uses, which are part of the key. A
 package used with :: is there too when it was not loaded yet, and so
-not in the session."><meta property="og:description" content="cached_info() reads a file saved by cached() without running
+not in the session.
+After a change was accepted with the keep argument of cached(), parts
+and versions still say what the value was computed with."><meta property="og:description" content="cached_info() reads a file saved by cached() without running
 anything: when the value was computed, how long that took, which parts
 its key holds, and the session it was computed in (sessionInfo(): R
 version, platform, BLAS and LAPACK, and the versions of the loaded
@@ -19,7 +21,9 @@ The session is a record only: it is not part of the key, so updating a
 package the code does not use does not rerun the step.
 versions has the packages the code uses, which are part of the key. A
 package used with :: is there too when it was not loaded yet, and so
-not in the session."></head><body>
+not in the session.
+After a change was accepted with the keep argument of cached(), parts
+and versions still say what the value was computed with."></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -27,7 +31,7 @@ not in the session."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">cached</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -50,7 +54,7 @@ not in the session."></head><body>
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>What a cache file was computed with</h1>
-      <small class="dont-index">Source: <a href="https://github.com/dm-k1/cached/blob/main/R/cached.R" class="external-link"><code>R/cached.R</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/dm-k1/cached/blob/main/R/cached_info.R" class="external-link"><code>R/cached_info.R</code></a></small>
       <div class="d-none name"><code>cached_info.Rd</code></div>
     </div>
 
@@ -66,6 +70,8 @@ package the code does not use does not rerun the step.</p>
 <p><code>versions</code> has the packages the code uses, which are part of the key. A
 package used with <code>::</code> is there too when it was not loaded yet, and so
 not in the session.</p>
+<p>After a change was accepted with the <code>keep</code> argument of <code><a href="cached.html">cached()</a></code>, <code>parts</code>
+and <code>versions</code> still say what the value was computed with.</p>
     </div>
 
     <div class="section level2">
@@ -92,13 +98,16 @@ option, or <code>"cache"</code>.</p></dd>
 <code>duration</code>, <code>parts</code> (the names of the parts of the key), <code>versions</code>
 (the versions of the packages in the key, by package name; with
 the <code>RemoteSha</code> after a space when the package has one, such as the
-commit it was installed from) and <code>session</code> (a <code>sessionInfo</code> object;
+commit it was installed from), <code>kept</code> (a data frame with a row for each
+change that was accepted with <code>keep</code>: its <code>time</code> and the <code>part</code> that
+changed) and <code>session</code> (a <code>sessionInfo</code> object;
 <code>NULL</code> for files saved before version 0.1.0).</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
     <div class="dont-index"><p>Other caching:
-<code><a href="cached.html">cached()</a></code></p></div>
+<code><a href="cached.html">cached()</a></code>,
+<code><a href="cached_changed.html">cached_changed()</a></code></p></div>
     </div>
 
     <div class="section level2">
@@ -110,7 +119,7 @@ commit it was installed from) and <code>session</code> (a <code>sessionInfo</cod
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] 5.5</span>
 <span class="r-in"><span><span class="va">info</span> <span class="op">&lt;-</span> <span class="fu">cached_info</span><span class="op">(</span><span class="st">"mean_x"</span>, dir <span class="op">=</span> <span class="va">dir</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">info</span><span class="op">$</span><span class="va">computed</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "2026-12-29 16:19:05 UTC"</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "2026-12-30 01:23:47 UTC"</span>
 <span class="r-in"><span><span class="va">info</span><span class="op">$</span><span class="va">parts</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] "the code"            "settings"            "random number state"</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [4] "package base"        "x"                   "extra"              </span>
@@ -139,7 +148,7 @@ commit it was installed from) and <code>session</code> (a <code>sessionInfo</cod
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] stats     graphics  grDevices utils     datasets  methods   base     </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> other attached packages:</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] cached_0.2.0.9000</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] cached_0.3.0</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> loaded via a namespace (and not attached):</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  [1] jsonlite_2.1.0    compiler_4.6.2    xml2_1.6.0        jquerylib_0.1.4  </span>

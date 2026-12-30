@@ -16,6 +16,10 @@ package the code does not use does not rerun the step.
 package used with `::` is there too when it was not loaded yet, and so
 not in the session.
 
+After a change was accepted with the `keep` argument of
+[`cached()`](https://dm-k1.github.io/cached/reference/cached.md),
+`parts` and `versions` still say what the value was computed with.
+
 ## Usage
 
 ``` r
@@ -40,13 +44,15 @@ A list with `name`, `file`, `computed` (the start time), `duration`,
 `parts` (the names of the parts of the key), `versions` (the versions of
 the packages in the key, by package name; with the `RemoteSha` after a
 space when the package has one, such as the commit it was installed
-from) and `session` (a `sessionInfo` object; `NULL` for files saved
-before version 0.1.0).
+from), `kept` (a data frame with a row for each change that was accepted
+with `keep`: its `time` and the `part` that changed) and `session` (a
+`sessionInfo` object; `NULL` for files saved before version 0.1.0).
 
 ## See also
 
 Other caching:
-[`cached()`](https://dm-k1.github.io/cached/reference/cached.md)
+[`cached()`](https://dm-k1.github.io/cached/reference/cached.md),
+[`cached_changed()`](https://dm-k1.github.io/cached/reference/cached_changed.md)
 
 ## Examples
 
@@ -58,7 +64,7 @@ cached("mean_x", mean(x), dir = dir)
 #> [1] 5.5
 info <- cached_info("mean_x", dir = dir)
 info$computed
-#> [1] "2026-12-29 16:19:05 UTC"
+#> [1] "2026-12-30 01:23:47 UTC"
 info$parts
 #> [1] "the code"            "settings"            "random number state"
 #> [4] "package base"        "x"                   "extra"              
@@ -87,7 +93,7 @@ info$session
 #> [1] stats     graphics  grDevices utils     datasets  methods   base     
 #> 
 #> other attached packages:
-#> [1] cached_0.2.0.9000
+#> [1] cached_0.3.0
 #> 
 #> loaded via a namespace (and not attached):
 #>  [1] jsonlite_2.1.0    compiler_4.6.2    xml2_1.6.0        jquerylib_0.1.4  
