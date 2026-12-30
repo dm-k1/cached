@@ -64,7 +64,7 @@ cached("mean_x", mean(x), dir = dir)
 #> [1] 5.5
 info <- cached_info("mean_x", dir = dir)
 info$computed
-#> [1] "2026-12-30 01:23:47 UTC"
+#> [1] "2026-12-30 13:38:38 UTC"
 info$parts
 #> [1] "the code"            "settings"            "random number state"
 #> [4] "package base"        "x"                   "extra"              
