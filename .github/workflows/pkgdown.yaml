@@ -13,8 +13,9 @@ permissions:
 jobs:
   pkgdown:
     runs-on: ubuntu-latest
-    # Only main publishes the website. Those builds wait for each other, and with `queue: max`
-    # none of them is cancelled. The builds of a branch need not wait
+    # Only main publishes the website. Those builds wait for each other, and
+    # with `queue: max` none of them is cancelled. The builds of a branch need
+    # not wait
     concurrency:
       group: pkgdown-${{ github.ref == 'refs/heads/main' || github.run_id }}
       queue: max
@@ -27,8 +28,8 @@ jobs:
 
       - uses: r-lib/actions/setup-pandoc@v2
 
-      # The server that knows the newest R version is sometimes down for some minutes. On main that
-      # makes tested work red, so wait and try once more
+      # The server that knows the newest R version is sometimes down for some
+      # minutes. On main that makes tested work red, so wait and try once more
       - uses: r-lib/actions/setup-r@v2
         id: r
         continue-on-error: true
@@ -48,8 +49,8 @@ jobs:
           extra-packages: any::pkgdown, local::.
           needs: website
 
-      # An outside server sometimes refuses a file for a moment. pkgdown keeps what it downloaded,
-      # so the build below does not need the server again
+      # An outside server sometimes refuses a file for a moment. pkgdown keeps
+      # what it downloaded, so the build below does not need the server again
       - name: Download what the site needs, at most 3 tries
         run: |
           for (try in 1:3) {

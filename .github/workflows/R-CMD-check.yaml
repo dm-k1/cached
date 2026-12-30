@@ -20,7 +20,8 @@ jobs:
       fail-fast: false   # let the other machines finish
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-        # R-devel only weekly or by hand: it builds many packages itself, which is slow
+        # R-devel only weekly or by hand: it builds many packages itself, which
+        # is slow
         r: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["release", "oldrel-1", "devel"]' || '["release", "oldrel-1"]') }}
         exclude:   # the other versions of R only on Linux
           - {os: windows-latest, r: oldrel-1}
@@ -57,11 +58,14 @@ jobs:
           upload-snapshots: true
           build_args: 'c("--no-manual","--compact-vignettes=gs+qpdf")'
 
-      # The list to attach to a release. A merge of files that passed on the branch does not run
-      # this workflow: start it by hand on main then
+      # The list to attach to a release. Files that passed on the branch are not
+      # checked again on main: start this workflow by hand on main then
       - name: Record the versions tested with
-        if: github.event_name != 'pull_request' && matrix.os == 'ubuntu-latest' && matrix.r == 'release'
+        if: github.ref == 'refs/heads/main' && matrix.os == 'ubuntu-latest' && matrix.r == 'release'
         run: |
+          # the check does not install the package here, and the saved packages
+          # can have an old copy of it
+          install.packages(".", repos = NULL, type = "source")
           sessioninfo::session_info(
             pkgs = "installed",
             to_file = file.path(Sys.getenv("RUNNER_TEMP"), "versions.txt")
@@ -69,7 +73,7 @@ jobs:
         shell: Rscript {0}
 
       - uses: actions/upload-artifact@v7
-        if: github.event_name != 'pull_request' && matrix.os == 'ubuntu-latest' && matrix.r == 'release'
+        if: github.ref == 'refs/heads/main' && matrix.os == 'ubuntu-latest' && matrix.r == 'release'
         with:
           name: versions
           path: ${{ runner.temp }}/versions.txt

@@ -32,8 +32,8 @@ jobs:
         env:
           LINTR_ERROR_ON_LINT: true
 
-      # Help pages, DESCRIPTION, README, NEWS and vignettes. Correct words that it does not
-      # know go in inst/WORDLIST: spelling::update_wordlist()
+      # Help pages, DESCRIPTION, README, NEWS and vignettes. Correct words that
+      # it does not know go in inst/WORDLIST: spelling::update_wordlist()
       - name: Spelling
         if: ${{ !cancelled() }}  # also after a lint, to show everything at once
         run: |

@@ -1,20 +1,22 @@
 #!/bin/sh
-# Did the files of this commit on main already pass on a branch? Prints true only when
+# Did the files of this commit on main already pass on a branch? Prints true
+# only when
 #   - this workflow passed on exactly this commit, on a branch try/..., or
-#   - this is a merge commit with exactly the files of the merged branch, and ci-ok
-#     passed on that branch.
+#   - this is a merge commit with exactly the files of the merged branch, and
+#     ci-ok passed on that branch.
 # When unsure: false, so the checks run.
 #   .github/scripts/passed_before_merge.sh <main before the push>
 # Needs both parents of the commit (fetch-depth: 2 or 0), GITHUB_REPOSITORY,
-# GITHUB_WORKFLOW and GH_TOKEN, with the permissions actions: read and checks: read.
+# GITHUB_WORKFLOW and GH_TOKEN, with the permissions actions: read and checks:
+# read.
 no() {
   echo "$1" >&2
   echo false
   exit 0
 }
 
-# Every run ends in ci-ok, so a run that passed means that ci-ok passed. Runs of a pull
-# request do not count: it can be compared with another branch than main
+# Every run ends in ci-ok, so a run that passed means that ci-ok passed. Runs of
+# a pull request do not count: it can be compared with another branch than main
 commit=$(git rev-parse HEAD)
 tried=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$commit&event=push&per_page=100" \
   --jq "[.workflow_runs[] | select(.name == \"$GITHUB_WORKFLOW\") |

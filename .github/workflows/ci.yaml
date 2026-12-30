@@ -1,8 +1,8 @@
-# Runs on every pull request, and every push to main or to a branch try/<name>. It works
-# out which checks the changed files need, runs only those, and ends in one job,
-# ci-ok, that always reports: that is the check branch protection requires.
-# A check that is not needed is skipped, and a skipped check counts as passed.
-# In R files the tests look at the code: a changed comment runs lint and
+# Runs on every pull request, and every push to main or to a branch try/<name>.
+# It works out which checks the changed files need, runs only those, and ends in
+# one job, ci-ok, that always reports: that is the check branch protection
+# requires. A check that is not needed is skipped, and a skipped check counts as
+# passed. In R files the tests look at the code: a changed comment runs lint and
 # format, not the tests.
 # On main, only the website runs when main has exactly the files that passed
 # on the branch.
@@ -16,8 +16,9 @@ name: CI
 permissions:
   contents: read
 
-# A new push to a pull request or a branch try/... stops the run of the previous one. Other
-# runs, such as those on main, each have a group of their own, so they never stop each other
+# A new push to a pull request or a branch try/... stops the run of the previous
+# one. Other runs, such as those on main, each have a group of their own, so
+# they never stop each other
 concurrency:
   group: ci-${{ github.event.pull_request.number || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/try/') && github.ref) || github.run_id }}
   cancel-in-progress: true
@@ -63,10 +64,12 @@ jobs:
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
         with:
-          # empty: a pull request with its base branch, main with main before the push
+          # empty: a pull request with its base branch, main with main before
+          # the push
           base: ${{ startsWith(github.ref, 'refs/heads/try/') && steps.base.outputs.base || '' }}
           filters: |
-            # .R files in R/ and tests/, and DESCRIPTION: the r-code job looks into them
+            # .R files in R/ and tests/, and DESCRIPTION: the r-code job looks
+            # into them
             r_files:
               - 'DESCRIPTION'
               - 'R/**/*.R'
@@ -132,8 +135,8 @@ jobs:
   # What changed in the .R files: code, roxygen comments or other comments?
   # In DESCRIPTION: a line the tests may depend on (code), or not (docs)?
   # A job of its own, so lint and format need not wait for R. It always runs
-  # (without steps when none of these files changed), because a skipped job would also
-  # skip the checks that need it.
+  # (without steps when none of these files changed), because a skipped job
+  # would also skip the checks that need it.
   r-code:
     needs: changes
     runs-on: ubuntu-latest

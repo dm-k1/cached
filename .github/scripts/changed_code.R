@@ -1,4 +1,5 @@
-# Which R files (and DESCRIPTION) changed since a commit, and what changed in them:
+# Which R files (and DESCRIPTION) changed since a commit, and what changed in
+# them:
 #   code      the code itself (also for a new, deleted or unreadable file)
 #   docs      only roxygen comments (#'), or where they stand
 #   comments  only other comments, blank lines or layout
