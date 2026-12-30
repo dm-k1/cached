@@ -6,8 +6,8 @@
 <!-- badges: start -->
 
 [![CI](https://github.com/dm-k1/cached/actions/workflows/ci.yaml/badge.svg)](https://github.com/dm-k1/cached/actions/workflows/ci.yaml)
-[![Weekly
-check](https://github.com/dm-k1/cached/actions/workflows/R-CMD-check.yaml/badge.svg?event=schedule)](https://github.com/dm-k1/cached/actions/workflows/R-CMD-check.yaml?query=event%3Aschedule)
+[![Full
+check](https://github.com/dm-k1/cached/actions/workflows/R-CMD-check.yaml/badge.svg?branch=main)](https://github.com/dm-k1/cached/actions/workflows/R-CMD-check.yaml)
 [![Codecov test
 coverage](https://codecov.io/gh/dm-k1/cached/graph/badge.svg)](https://app.codecov.io/gh/dm-k1/cached)
 [![R-universe
