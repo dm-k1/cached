@@ -6,6 +6,8 @@
 # format, not the tests.
 # On main, only the website runs when main has exactly the files that passed
 # on the branch.
+# A new release (is_release.sh) also gets R-devel, and a list of the package
+# versions that it was tested with.
 on:
   push:
     branches: [main, "try/**"]
@@ -33,6 +35,7 @@ jobs:
       checks: read   # did ci-ok pass on the merged branch?
     outputs:
       passed: ${{ steps.merged.outputs.passed }}
+      release: ${{ steps.release.outputs.release }}   # a version that is not released yet
       base: ${{ steps.base.outputs.base }}   # the commit to compare with
       r_files: ${{ steps.filter.outputs.r_files }}
       r_check: ${{ steps.filter.outputs.r_check }}
@@ -52,6 +55,10 @@ jobs:
         run: |
           base=$(.github/scripts/compare_with.sh)
           echo "base=$base" | tee -a "$GITHUB_OUTPUT"
+
+      - id: release
+        name: Is this a new release?
+        run: echo "release=$(.github/scripts/is_release.sh)" >> "$GITHUB_OUTPUT"
 
       - id: merged
         name: Did these files already pass on the branch?
@@ -175,11 +182,14 @@ jobs:
     # also for roxygen comments: they make the help pages and the examples
     if: >-
       needs.changes.outputs.passed != 'true' && (
+        needs.changes.outputs.release == 'true' ||
         needs.changes.outputs.r_check == 'true' ||
         needs.r-code.outputs.code == 'true' ||
         needs.r-code.outputs.docs == 'true'
       )
     uses: ./.github/workflows/R-CMD-check.yaml
+    with:
+      release: ${{ needs.changes.outputs.release == 'true' }}
 
   test-coverage:
     needs: [changes, r-code]
@@ -210,8 +220,32 @@ jobs:
     permissions:
       contents: write   # deploys the site to gh-pages on pushes to main
 
+  # A release that passed on its branch: keep the list of versions it was tested
+  # with here, because the runs of the branch are deleted
+  versions:
+    needs: changes
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      needs.changes.outputs.passed == 'true' &&
+      needs.changes.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2   # the merged branch too
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/versions_from_branch.sh "$RUNNER_TEMP/versions"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: versions
+          path: ${{ runner.temp }}/versions
+
   ci-ok:
-    needs: [changes, r-code, R-CMD-check, test-coverage, format-check, lint, pkgdown]
+    needs: [changes, r-code, R-CMD-check, test-coverage, format-check, lint, pkgdown, versions]
     if: always()
     runs-on: ubuntu-latest
     steps:
