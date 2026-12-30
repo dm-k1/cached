@@ -11,7 +11,11 @@ test_that("cached_info() says when and with what a value was computed", {
   info <- cached_info("info")
   expect_equal(info$name, "info")
   expect_equal(info$file, file.path(dir, "info.rds"))
-  expect_equal(info$duration, "0.2 secs")
+  # a busy computer takes longer than the step sleeps
+  expect_match(info$duration, "^[0-9.]+ secs$")
+  seconds <- as.numeric(sub(" secs", "", info$duration))
+  expect_gte(seconds, 0.2)
+  expect_lte(seconds, round(as.numeric(after - before, units = "secs"), 1))
   expect_true("x" %in% info$parts)
   expect_equal(info$session$R.version$version.string, R.version$version.string)
   # when it started, not when it was done
