@@ -61,7 +61,7 @@ cached("mean_x", slow_mean(x), dir = dir) # computed and saved
 #> mean_x: computed (took 1 secs).
 #> [1] 5.5
 cached("mean_x", slow_mean(x), dir = dir) # loaded from the file
-#> mean_x: loaded from cache (computed 2026-12-30 00:37, took 1 secs).
+#> mean_x: loaded from cache (computed 2026-12-30 01:49, took 1 secs).
 #> [1] 5.5
 
 x <- 1:20
@@ -77,7 +77,7 @@ and packages:
 ``` r
 info <- cached_info("mean_x", dir = dir)
 info$computed
-#> [1] "2026-12-30 00:37:53 CET"
+#> [1] "2026-12-30 01:49:33 CET"
 info$parts
 #> [1] "the code"            "settings"            "random number state"
 #> [4] "slow_mean"           "package base"        "x"                  
@@ -107,7 +107,7 @@ and `cached_info()` shows what was kept:
 x <- as.numeric(1:20) # the same numbers, stored in another way
 cached("mean_x", slow_mean(x), dir = dir, keep = "x")
 #> mean_x: kept, although this changed: x.
-#> mean_x: loaded from cache (computed 2026-12-30 00:37, took 1 secs).
+#> mean_x: loaded from cache (computed 2026-12-30 01:49, took 1 secs).
 #> [1] 10.5
 ```
 
@@ -171,7 +171,7 @@ citation("cached")
 To cite package 'cached' in publications use:
 
   Kloppenburg D (2026). _cached: Cache Slow Steps Until Their Code or
-  Data Change_. R package version 0.2.0.9000,
+  Data Change_. R package version 0.3.0,
   <https://github.com/dm-k1/cached>.
 
 A BibTeX entry for LaTeX users is
@@ -180,7 +180,7 @@ A BibTeX entry for LaTeX users is
     title = {cached: Cache Slow Steps Until Their Code or Data Change},
     author = {D.M. Kloppenburg},
     year = {2026},
-    note = {R package version 0.2.0.9000},
+    note = {R package version 0.3.0},
     url = {https://github.com/dm-k1/cached},
   }
 ```

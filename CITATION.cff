@@ -8,7 +8,7 @@ message: 'To cite package "cached" in publications use:'
 type: software
 license: MIT
 title: 'cached: Cache Slow Steps Until Their Code or Data Change'
-version: 0.2.0
+version: 0.3.0
 abstract: 'Runs a block of code once and saves its value to a file. Later calls load
   the value instead, until something the code depends on changes: the code itself,
   the variables it uses, the functions it calls (and their S3 and S4 methods), the
@@ -21,7 +21,7 @@ authors:
   email: dm.kloppenburg@outlook.com
 repository-code: https://github.com/dm-k1/cached
 url: https://dm-k1.github.io/cached/
-date-released: '2026-12-29'
+date-released: '2026-12-30'
 contact:
 - family-names: Kloppenburg
   given-names: D.M.
