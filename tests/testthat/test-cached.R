@@ -653,3 +653,61 @@ test_that("cached() adds no .gitignore to a folder that exists already", {
   suppressMessages(cached("a", 1, dir = dir))
   expect_false(file.exists(file.path(dir, ".gitignore")))
 })
+
+test_that("the same value made in another session has the same hash", {
+  # Made twice, each has an environment of its own, as in a new session
+  data <- data.frame(x = c(1, 2, 3, 4), y = c(2, 1, 4, 3))
+  make <- list(
+    formula = function() y ~ x,
+    model = function() stats::lm(y ~ x, data),
+    "model by do.call()" = function() do.call("lm", list(y ~ x, data)),
+    quosure = function() rlang::quo(x + y),
+    "call with a function" = function() as.call(list(function(x) x, 1)),
+    "attribute of a number" = function() structure(1, home = environment())
+  )
+  for (kind in names(make)) {
+    expect_identical(
+      cache_hash(make[[kind]]()),
+      cache_hash(make[[kind]]()),
+      label = kind
+    )
+  }
+})
+
+test_that("S4 and reference class objects count by their content", {
+  methods::setClass("CachedHome", representation(home = "environment"))
+  withr::defer(methods::removeClass("CachedHome"))
+  s4 <- function(n) methods::new("CachedHome", home = list2env(list(n = n)))
+  expect_identical(cache_hash(s4(1)), cache_hash(s4(1)))
+  expect_false(cache_hash(s4(1)) == cache_hash(s4(2)))
+
+  # the class is made again too, as in a new session
+  reference <- function(n) {
+    methods::setRefClass("CachedCounter", fields = list(n = "numeric"))$new(
+      n = n
+    )
+  }
+  withr::defer(methods::removeClass("CachedCounter"))
+  expect_identical(cache_hash(reference(1)), cache_hash(reference(1)))
+  expect_false(cache_hash(reference(1)) == cache_hash(reference(2)))
+})
+
+test_that("pointers in the attributes of data.table do not count", {
+  # .internal.selfref differs in every session; read back it is a null pointer
+  table <- function(pointer) {
+    structure(list(x = 1), .internal.selfref = pointer, names = "x")
+  }
+  pointer <- getNamespace("stats")$C_rexp$address
+  expect_identical(
+    cache_hash(table(pointer)),
+    cache_hash(table(methods::new("externalptr")))
+  )
+  # an attribute with that name that is no pointer does
+  expect_false(cache_hash(table(1)) == cache_hash(table(2)))
+})
+
+test_that("a formula counts by its code and by what it can see", {
+  make <- function(n) y ~ x + n
+  expect_false(cache_hash(make(1)) == cache_hash(make(2)))
+  expect_false(cache_hash(y ~ x) == cache_hash(y ~ z))
+})

@@ -297,17 +297,30 @@ cache_content <- function(value, seen) {
       }
       cache_content(get(name, envir = value, inherits = FALSE), seen)
     })
-    return(list(names, content, cache_content(attributes(value), seen)))
+    return(list(names, content, cache_content(cache_attributes(value), seen)))
   }
   if (is.function(value)) {
-    if (is.primitive(value) || !is.null(cache_function_package(value))) {
-      return(value)
+    package <- cache_function_package(value)
+    if (!is.null(package)) {
+      return(list(deparse(value), paste("package", package)))
     }
     return(list(deparse(value), cache_content(environment(value), seen)))
   }
-  attrs <- attributes(value)
+  if (typeof(value) == "externalptr") {
+    # What a pointer points to cannot be read, so it counts as changed in every
+    # new session. Only a null pointer is always the same.
+    null <- identical(value, methods::new("externalptr"))
+    return(if (null) "null pointer" else value)
+  }
+  attrs <- cache_attributes(value)
   if (is.list(value) || is.pairlist(value)) {
     value <- lapply(unclass(value), cache_content, seen = seen)
+  } else if (cache_has_address(value)) {
+    # rlang::hash() would follow the address, so take the value apart
+    attributes(value) <- NULL
+    if (is.call(value) || is.expression(value)) {
+      value <- lapply(as.list(value), cache_content, seen = seen)
+    }
   } else if (is.null(attrs)) {
     return(value)
   }
@@ -315,6 +328,34 @@ cache_content <- function(value, seen) {
     attrs <- lapply(attrs, cache_content, seen = seen)
   }
   list(value, attrs)
+}
+
+# Does the rlang::hash() of a value depend on an address: is there an
+# environment, function or pointer in it, also in its attributes or, for code,
+# in one of its parts? References to source code do not count: rlang::hash()
+# leaves them out.
+cache_has_address <- function(value) {
+  if (is.environment(value) || is.function(value)) {
+    return(TRUE)
+  }
+  if (typeof(value) == "externalptr") {
+    return(TRUE)
+  }
+  attrs <- attributes(value)
+  parts <- attrs[!names(attrs) %in% c("srcref", "srcfile", "wholeSrcref")]
+  if (is.recursive(value)) {
+    parts <- c(parts, as.list(unclass(value)))
+  }
+  any(vapply(parts, cache_has_address, NA))
+}
+
+# The attributes, without the pointers that data.table and S4 classes keep for
+# themselves: they differ in every session and say nothing about the content
+cache_attributes <- function(value) {
+  attrs <- attributes(value)
+  own <- names(attrs) %in% c(".internal.selfref", "versionKey")
+  pointer <- vapply(attrs, typeof, "") == "externalptr"
+  attrs[!(own & pointer)]
 }
 
 # The package version; for a package installed from GitHub or similar,
