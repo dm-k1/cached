@@ -21,8 +21,10 @@
 #' * the versions of the packages whose functions it uses, and for a
 #'   package installed from GitHub its commit;
 #' * the random number generator kind, the `mc.cores` option and the R
-#'   version (major and minor: a patch update such as 4.6.1 to 4.6.2 keeps
-#'   the saved values);
+#'   version (major and minor: after a small update, such as 4.6.1 to 4.6.2,
+#'   the saved value is loaded, and a message says with which R it was
+#'   computed). To run a step again after every update of R, use
+#'   `extra = getRversion()`;
 #' * `seed`, or the random number state if there is no `seed` and the code does
 #'   not call [set.seed()];
 #' * `extra`: anything else, such as [tools::md5sum()] of an input file.
@@ -67,10 +69,11 @@
 #'   goes unnoticed. Name the package in `follow` to look inside it. Its
 #'   functions, their S3 and S4 methods and the variables they use then
 #'   count as well as its version; of the other packages they use, the
-#'   versions count. Compiled code, and plain environments in which a package
-#'   keeps its state, count by the version of the package only.
+#'   versions count. Compiled code, and what a package keeps while it is used,
+#'   such as a counter, count by the version of the package only.
 #' * An update of the rlang package from before 1.3.0 to 1.3.0 or newer changes
-#'   how values are compared, so every step runs again, once.
+#'   how values are compared, so every step runs again, once. A message says so
+#'   when this can be the reason.
 #' * S3 methods only registered with [registerS3method()], and not
 #'   defined as `generic.class` in the calling environment or the global
 #'   environment, are not followed.
@@ -173,11 +176,15 @@ cached <- function(
       cache_show(name, saved)
       return(saved$value)
     }
+    note <- if (readable) cache_rlang_note(saved, fingerprint)
     if (on_change == "stop") {
-      cache_stop(name, file, changed)
+      cache_stop(name, file, changed, note)
     }
     if (readable) {
-      cli::cli_inform("{name}: rerun, changed: {changed}.")
+      cli::cli_inform(c(
+        "{name}: rerun, changed: {changed}.",
+        i = if (!is.null(note)) "{note}"
+      ))
     }
   }
 
@@ -211,6 +218,37 @@ cache_changed_since <- function(saved, fingerprint) {
   changed
 }
 
+# rlang makes the hashes, and a new version can make other ones. Then every part
+# changes at once, although the code is the same. This is a line that says so,
+# or NULL if rlang is the same or something did not change. Package parts are
+# versions and not hashes.
+cache_rlang_note <- function(
+  saved,
+  fingerprint,
+  now = cache_package_version("rlang")
+) {
+  before <- saved$rlang
+  if (is.null(before)) {
+    session <- saved$session
+    before <- c(session$loadedOnly, session$otherPkgs)[["rlang"]]$Version
+  }
+  if (is.null(before) || sub(" .*", "", now) == sub(" .*", "", before)) {
+    return(NULL)
+  }
+  parts <- intersect(names(saved$fingerprint), names(fingerprint))
+  parts <- parts[!startsWith(parts, "package ")]
+  if (!all(parts %in% cache_changed(saved$fingerprint, fingerprint))) {
+    return(NULL)
+  }
+  paste0(
+    "The rlang package changed from ",
+    before,
+    " to ",
+    now,
+    ". That can change every part, also when your code and data are the same."
+  )
+}
+
 # Give a saved value the new key, and record which parts changed and what it
 # was computed with
 cache_keep <- function(name, saved, fingerprint, changed, file, dir) {
@@ -218,6 +256,7 @@ cache_keep <- function(name, saved, fingerprint, changed, file, dir) {
     saved$computed_with <- saved$fingerprint
   }
   saved$fingerprint <- fingerprint
+  saved$rlang <- cache_package_version("rlang") # not the one in the session
   kept <- data.frame(time = Sys.time(), part = changed)
   saved$kept <- rbind(saved$kept, kept)
   if (!cache_save(saved, file, dir)) {
@@ -297,14 +336,35 @@ cache_save <- function(result, file, dir) {
 cache_show <- function(name, saved) {
   cache_restore_seed(saved$seed)
   when <- format(saved$time, "%Y-%m-%d %H:%M") # nolint: object_usage_linter.
-  cli::cli_inform(
-    "{name}: loaded from cache (computed {when}, took {saved$duration})."
-  )
+  note <- cache_r_note(saved)
+  cli::cli_inform(c(
+    "{name}: loaded from cache (computed {when}, took {saved$duration}).",
+    i = if (!is.null(note)) "{note}"
+  ))
   cache_replay(saved$output, saved$conditions)
 }
 
+# A line that says with which other version of R a value was computed, or NULL if
+# it is the same one or not known. A small update does not run a step again.
+cache_r_note <- function(saved, now = as.character(getRversion())) {
+  before <- saved$session$R.version
+  if (is.null(before)) {
+    return(NULL)
+  }
+  before <- paste(before$major, before$minor, sep = ".")
+  if (before != now) {
+    paste0("Computed with R ", before, ", this is R ", now, ".")
+  }
+}
+
 # Error for on_change = "stop". changed is NULL if the file is unreadable.
-cache_stop <- function(name, file, changed = NULL, call = rlang::caller_env()) {
+cache_stop <- function(
+  name,
+  file,
+  changed = NULL,
+  note = NULL,
+  call = rlang::caller_env()
+) {
   problem <- "{name}: not run again, changed: {changed}."
   if (is.null(changed)) {
     problem <- "{name}: not run, the saved file cannot be read."
@@ -312,6 +372,7 @@ cache_stop <- function(name, file, changed = NULL, call = rlang::caller_env()) {
   cli::cli_abort(
     c(
       problem,
+      i = if (!is.null(note)) "{note}",
       i = paste(
         "To run it and replace the saved value, use {.code rerun = TRUE}",
         "or delete {.file {file}}."

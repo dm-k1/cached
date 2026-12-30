@@ -122,7 +122,7 @@ cache_environment_content <- function(env, visited) {
   }
   visited$envs <- c(visited$envs, env)
 
-  names <- sort(ls(env, all.names = TRUE))
+  names <- cache_ls(env)
   content <- lapply(names, function(name) {
     if (bindingIsActive(name, env)) {
       return("active binding")

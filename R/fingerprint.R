@@ -11,7 +11,7 @@ cache_fingerprint <- function(
   extra = NULL,
   seed = NULL
 ) {
-  follow <- sort(unique(follow)) # their order does not matter
+  follow <- cache_sort(unique(follow)) # their order does not matter
   settings <- list(RNGkind(), getOption("mc.cores"), cache_r_version())
   parts <- list(
     "the code" = rlang::hash(deparse(code)),
@@ -73,8 +73,38 @@ cache_r_version <- function(version = R.version) {
   paste(version$major, sub("[.].*", "", version$minor), sep = ".")
 }
 
+# The packages that come with R. Their version is the full version of R.
+cache_r_packages <- c(
+  "base",
+  "compiler",
+  "datasets",
+  "graphics",
+  "grDevices",
+  "grid",
+  "methods",
+  "parallel",
+  "splines",
+  "stats",
+  "stats4",
+  "tcltk",
+  "tools",
+  "utils"
+)
+
+# A fingerprint in which the packages of R have a version as major.minor. The
+# full version is what is saved, so it can still be looked up.
+cache_without_patch <- function(fingerprint) {
+  parts <- intersect(names(fingerprint), paste("package", cache_r_packages))
+  fingerprint[parts] <- lapply(fingerprint[parts], function(version) {
+    sub("^([0-9]+[.][0-9]+)[.].*", "\\1", version)
+  })
+  fingerprint
+}
+
 # Names of the parts that differ between two fingerprints
 cache_changed <- function(old, new) {
+  old <- cache_without_patch(old)
+  new <- cache_without_patch(new)
   names <- union(names(old), names(new))
   names[!mapply(identical, old[names], new[names])]
 }
@@ -106,7 +136,11 @@ cache_dependencies <- function(fn, seen, owner = "the code", follow = NULL) {
 cache_find_names <- function(fn, follow = NULL) {
   env <- environment(fn)
   code <- cache_code(fn)
-  names <- c(codetools::findGlobals(fn), cache_function_strings(code, env))
+  globals <- cache_sort(codetools::findGlobals(fn))
+  names <- c(globals, cache_function_strings(code, env))
+  if (cache_is_followed(env, follow)) {
+    names <- setdiff(names, cache_changed_names(body(fn)))
+  }
   qualified <- cache_qualified_names(code)
   methods <- c(
     cache_s3_methods(names, env),
@@ -159,7 +193,7 @@ cache_name_parts <- function(name, env, seen, owner, follow) {
     parts <- cache_package_part(object$package, seen)
   }
   done <- any(vapply(homes, identical, NA, object$home))
-  if (done || (object$inside && cache_is_state(value))) {
+  if (done || (object$in_followed && cache_is_state(value))) {
     return(parts)
   }
   assign(name, c(homes, list(object$home)), envir = seen)
@@ -194,8 +228,8 @@ cache_name_parts <- function(name, env, seen, owner, follow) {
 
 # What a name stands for, seen from env; NULL if it is not found. Gives its
 # `value`, its `home` (the environment it is in), the `package` it comes from
-# (NULL if none), whether that package is `followed`, and whether its home is
-# `inside` a followed package.
+# (NULL if none), whether that package is `followed`, whether its home is
+# `inside` a followed package, and whether it is in one or in a function there.
 cache_find_object <- function(name, env, follow) {
   home <- cache_find_home(name, env)
   if (is.null(home)) {
@@ -215,7 +249,8 @@ cache_find_object <- function(name, env, follow) {
     home = home,
     package = package,
     followed = followed,
-    inside = isNamespace(home) && getNamespaceName(home) %in% follow
+    inside = isNamespace(home) && getNamespaceName(home) %in% follow,
+    in_followed = cache_is_followed(home, follow)
   )
 }
 
@@ -231,6 +266,29 @@ cache_get <- function(name, env) {
     return(eval(quote(list(...)), env))
   }
   found[[1]]
+}
+
+# Is env a package to follow, or the environment of a function made in one?
+cache_is_followed <- function(env, follow) {
+  top <- topenv(env)
+  isNamespace(top) && getNamespaceName(top) %in% follow
+}
+
+# The variables that code changes outside itself, with <<-. In a package these
+# are counters and the like: they change while the code stays the same.
+cache_changed_names <- function(code) {
+  if (!is.call(code)) {
+    return(character())
+  }
+  found <- character()
+  if (identical(code[[1]], as.name("<<-"))) {
+    target <- code[[2]]
+    while (is.call(target)) {
+      target <- target[[2]] # x in names(x)[1] <<- "a"
+    }
+    found <- as.character(target)
+  }
+  c(found, unlist(lapply(as.list(code), cache_changed_names)))
 }
 
 # Is this no code of a package: a plain environment, where packages keep their
@@ -298,6 +356,16 @@ cache_function_package <- function(value) {
   if (!is.null(home) && isNamespace(home)) getNamespaceName(home) else NULL
 }
 
+# In the same order on every computer: sort() and ls() follow the language
+cache_sort <- function(x) {
+  if (length(x) == 0) x else sort(x, method = "radix")
+}
+
+# The names in an environment
+cache_ls <- function(env) {
+  cache_sort(ls(env, all.names = TRUE, sorted = FALSE))
+}
+
 # The code of a function as one string
 cache_code <- function(fn) {
   paste(deparse(fn), collapse = "\n")
@@ -341,12 +409,12 @@ cache_function_strings <- function(code, env) {
 # are not found. For a namespace, the functions in that package.
 cache_s3_methods <- function(names, env, mode = "any") {
   from <- env
-  candidates <- if (isNamespace(env)) ls(env, all.names = TRUE)
+  candidates <- if (isNamespace(env)) cache_ls(env)
   while (!identical(env, emptyenv())) {
     if (nzchar(environmentName(env)) && !identical(env, globalenv())) {
       break
     }
-    candidates <- c(candidates, ls(env, all.names = TRUE))
+    candidates <- c(candidates, cache_ls(env))
     if (identical(env, globalenv())) {
       break
     }
@@ -363,7 +431,7 @@ cache_s3_methods <- function(names, env, mode = "any") {
 # follow, sorted by their signature
 cache_s4_methods <- function(generic, follow) {
   table <- methods::getMethodsForDispatch(generic)
-  signatures <- sort(ls(table, all.names = TRUE))
+  signatures <- cache_ls(table)
   found <- mget(signatures, envir = table)
   packages <- lapply(found, cache_function_package)
   found[vapply(packages, function(p) is.null(p) || p %in% follow, NA)]

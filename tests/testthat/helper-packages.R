@@ -47,6 +47,7 @@ local_test_packages <- function(env = parent.frame()) {
     "Imports: cachedinner, stats, tools",
     c(
       "export(outer_fit, by_colon, count_down, use_constant, new_thing)",
+      "export(count_calls, remember)",
       "importFrom(cachedinner, inner, constant)",
       "importFrom(stats, update)",
       "S3method(update, outer_thing)",
@@ -62,6 +63,12 @@ local_test_packages <- function(env = parent.frame()) {
       "use_constant <- function() constant",
       "count_down <- function(n) if (n > 0) count_up(n - 1) else 0",
       "count_up <- function(n) if (n > 0) count_down(n - 1) else 0",
+      # these change what they keep, each time they are used
+      "count_calls <- local({",
+      "  count <- 0; list <- list(n = 0); step <- 1",
+      "  function() { count <<- count + step; list$n[1] <<- count; count }",
+      "})",
+      "remember <- local({ store <- new.env(); function(x) assign('x', x, store) })",
       "new_thing <- function() structure(list(), class = 'outer_thing')",
       "update.outer_thing <- function(object, ...) 1",
       "summary.outer_thing <- function(object, ...) update(object)"

@@ -51,6 +51,33 @@ test_that("an argument that is not given can be in the code", {
   expect_equal(cache_changed(key(1), key(1, NULL)), "b")
 })
 
+test_that("the last number of R does not count for its own packages", {
+  version <- function(base, stats = base, cli = "3.6.1") {
+    list("package base" = base, "package stats" = stats, "package cli" = cli)
+  }
+  old <- version("4.6.1")
+  expect_equal(cache_changed(old, version("4.6.2")), character())
+  expect_equal(cache_changed(old, version("4.6.10")), character())
+  expect_setequal(
+    cache_changed(old, version("4.7.1")),
+    c("package base", "package stats")
+  )
+  expect_equal(cache_changed(old, version("4.6.1", "5.6.1")), "package stats")
+  # for other packages it does
+  expect_equal(
+    cache_changed(old, version("4.6.1", cli = "3.6.2")),
+    "package cli"
+  )
+  # a package that is new or gone counts
+  expect_equal(cache_changed(old[-2], version("4.6.2")), "package stats")
+  expect_equal(cache_changed(old, version("4.6.2")[-2]), "package stats")
+})
+
+test_that("cache_r_packages has all packages that come with R", {
+  installed <- rownames(utils::installed.packages(priority = "base"))
+  expect_setequal(union(cache_r_packages, "tcltk"), union(installed, "tcltk"))
+})
+
 test_that("the settings that can change results count", {
   key <- fake_key(quote(1))
   changed <- function() cache_changed(key, fake_key(quote(1)))
@@ -379,4 +406,117 @@ test_that("follow leaves out pointers to compiled code", {
   parts <- names(fake_key(quote(stats::rexp(1)), follow = "stats"))
   expect_true("stats::rexp" %in% parts)
   expect_false("stats::C_rexp" %in% parts)
+})
+
+test_that("follow leaves out what a function of the package keeps", {
+  local_test_packages()
+  code <- quote({
+    cachedouter::count_calls()
+    cachedouter::remember(1)
+  })
+  key <- fake_key(code, follow = "cachedouter")
+  cachedouter::count_calls()
+  cachedouter::remember(2)
+  expect_identical(fake_key(code, follow = "cachedouter"), key)
+  # but not what it only reads
+  assign("step", 2, envir = environment(cachedouter::count_calls))
+  new <- fake_key(code, follow = "cachedouter")
+  expect_equal(cache_changed(key, new), "step")
+})
+
+test_that("cache_changed_names() finds what is changed with <<-", {
+  code <- quote({
+    x[, 1] # an argument that is not given
+    if (a) {
+      b <<- 1
+    }
+    names(d$e)[2] <<- f <- "g"
+    lapply(1, function(h, i) j <<- h)
+    "k" <<- 1
+    1 ->> l
+    m <- 1
+  })
+  expect_setequal(cache_changed_names(code), c("b", "d", "j", "k", "l"))
+  expect_equal(cache_changed_names(quote(x)), character())
+})
+
+test_that("what a function of the user changes itself does count", {
+  count <- 0
+  count_calls <- function() count <<- count + 1
+  key <- fake_key(quote(count_calls()))
+  count_calls()
+  new <- fake_key(quote(count_calls()))
+  expect_equal(cache_changed(key, new), "count")
+})
+
+test_that("the key is the same with another language setting", {
+  skip_on_os("windows") # other names for the languages
+  made <- list2env(list(a = 1, B = 2, a_b = 3, ab = 4))
+  add <- function(n) function() n
+  a <- add(1)
+  B <- add(2)
+  print.a <- add(3)
+  print.B <- add(4)
+  key_in <- function(code, language) {
+    withr::local_collate(language)
+    skip_if(Sys.getlocale("LC_COLLATE") != language)
+    key <- fake_key(code)
+    key[order(names(key), method = "radix")] # parts are compared by name
+  }
+  for (code in expression(made, a() + B(), print(1))) {
+    expect_identical(key_in(code, "C"), key_in(code, "en_US.UTF-8"))
+  }
+})
+
+test_that("the keys of a few steps are the ones that are saved already", {
+  skip_on_cran() # a new rlang should not stop this package there
+  skip_if_not_installed("rlang", "1.3.0") # it changed every key
+  # Made in environments that hold the same everywhere
+  home <- list2env(list(n = 2), parent = globalenv())
+  values <- list(
+    number = 0.1,
+    text = c("a", NA, "\u00e9"),
+    data = data.frame(x = 1:3, g = factor(c("a", "b", "a"))),
+    list = list(a = TRUE, day = as.Date("2026-01-01")),
+    code = quote(x[, 1] + 2),
+    f = eval(quote(function(x, y = 1) x * n + y), home),
+    functions = list(eval(quote(function(x) x * n), home)),
+    further = list(eval(quote(function(x) x * n), new.env(parent = home))),
+    formula = eval(quote(y ~ x + n), home),
+    environment = list2env(list(b = 1, B = 2))
+  )
+  steps <- lapply(names(values), as.name)
+  steps[[6]] <- quote(f(1))
+  env <- list2env(values, parent = globalenv())
+  code <- as.call(c(as.name("list"), steps))
+  key <- fake_key(code, env, extra = "file", seed = 1)
+  # not here: R and its settings, and packages, which count by their version
+  key <- key[!grepl("^settings$|^package ", names(key))]
+  known <- c(
+    "the code" = "fe7812b60ab2e4bc7cf8cf723541c18f",
+    "the seed" = "d87e277f141617e763489e62a5df3130",
+    number = "11fdb395ca8f78a94bf537fb24b3bde5",
+    text = "c89552bf16577b27f943cbebcd5e5695",
+    data = "9c4b29e5f075bf0b0fd357eb6e351eac",
+    list = "69fd582f975106daca8be7c299d2f33a",
+    code = "79f5a697b0f1c1d3da0bd478ffb333ce",
+    f = "d8fdfed13c76f83bedc7d210c609277c",
+    n = "8e4430c3a284960dd2d02aafc2c9331c",
+    functions = "0c5a58a2123a09f24e37c0d98bcc2f99",
+    further = "3169fc3c2eeec24727ca7facc03f9411",
+    formula = "bdffed5af4366fec797475a9332ca14d",
+    environment = "d341b6eb48b3a7e94a2fa422cde3f0bf",
+    extra = "7b10f7e28b563318682ccce312d90164"
+  )
+  changed <- cache_changed(as.list(known), key)
+  expect(
+    length(changed) == 0,
+    paste0(
+      "Other keys than before for: ",
+      toString(changed),
+      ".\nThe saved steps of users will run again. Was that on purpose? ",
+      "Then change the keys here, and say it in NEWS.\n",
+      "If not, look for a change in this package or a new version of rlang."
+    )
+  )
 })

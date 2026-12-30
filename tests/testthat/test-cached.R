@@ -287,3 +287,86 @@ test_that("keep goes before on_change = \"stop\"", {
   x <- 2
   expect_message(cached("k", x, on_change = "stop", keep = "x"), "kept")
 })
+
+# A cache file as if it was saved with an older rlang, whose hashes were
+# different. `parts`: which ones; packages count by their version.
+fake_older_rlang <- function(file, parts = NULL) {
+  saved <- readRDS(file)
+  if (is.null(parts)) {
+    parts <- grep(
+      "^package ",
+      names(saved$fingerprint),
+      value = TRUE,
+      invert = TRUE
+    )
+  }
+  saved$fingerprint[parts] <- "another hash"
+  saved$session$loadedOnly$rlang$Version <- "1.2.0"
+  saved$session$otherPkgs$rlang <- NULL
+  saveRDS(saved, file)
+}
+
+test_that("a run says it when another version of rlang can be the reason", {
+  dir <- local_cache()
+  file <- file.path(dir, "r.rds")
+  x <- 1
+  run <- function(...) cached("r", c(x, stats::sd(1:3)), seed = 1, ...)
+  note <- "rlang package changed from 1.2.0 to"
+  suppressMessages(run())
+  fake_older_rlang(file)
+  expect_message(cached_changed("r", c(x, stats::sd(1:3)), seed = 1), note)
+  expect_error(run(on_change = "stop"), note, class = "cached_stop")
+  suppressMessages(expect_message(run(), note))
+  expect_no_message(suppressMessages(run()), message = note)
+
+  # not when a part is the same: then the hashes are too
+  fake_older_rlang(file, "x")
+  messages <- capture_messages(run())
+  expect_match(messages[[1]], "changed: x.", fixed = TRUE)
+  expect_no_match(messages, "rlang")
+
+  # after keep, the key is from the present rlang
+  fake_older_rlang(file)
+  changed <- suppressMessages(cached_changed(
+    "r",
+    c(x, stats::sd(1:3)),
+    seed = 1
+  ))
+  suppressMessages(run(keep = changed))
+  saved <- readRDS(file)
+  saved$fingerprint[changed] <- "another hash"
+  expect_null(cache_rlang_note(saved, fake_key(quote(x), seed = 1)))
+  # nor for a file from before the session was kept
+  saved$session <- NULL
+  saved$rlang <- NULL
+  expect_null(cache_rlang_note(saved, fake_key(quote(x), seed = 1)))
+})
+
+test_that("a value from another small version of R is loaded, and says so", {
+  dir <- local_cache()
+  file <- file.path(dir, "r.rds")
+  run <- function(...) cached("r", stats::sd(1:3), seed = 1, ...)
+  suppressMessages(run())
+  expect_no_match(capture_messages(run()), "Computed with")
+
+  # as if it was computed with a small version that does not exist
+  small <- function(version) sub("[0-9]+$", "99", version)
+  saved <- readRDS(file)
+  packages <- c("package base", "package stats")
+  saved$fingerprint[packages] <- lapply(saved$fingerprint[packages], small)
+  saved$session$R.version$minor <- small(saved$session$R.version$minor)
+  saveRDS(saved, file)
+  before <- tools::md5sum(file)
+  messages <- capture_messages(run(on_change = "stop"))
+  expect_match(messages[[1]], "loaded from cache")
+  expect_match(messages[[1]], "Computed with R [0-9.]+[.]99, this is R [0-9.]+")
+  expect_equal(tools::md5sum(file), before)
+  # comparing only gives what changed
+  expect_silent(changed <- cached_changed("r", stats::sd(1:3), seed = 1))
+  expect_equal(changed, character())
+
+  # not known for a file from before the session was kept
+  saved$session <- NULL
+  saveRDS(saved, file)
+  expect_no_match(capture_messages(run()), "Computed with")
+})

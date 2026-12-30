@@ -41,7 +41,8 @@ A character vector with the names of the parts that changed, as in
 the message of \code{\link[=cached]{cached()}}, such as \code{"x"}, \code{"the code"} or
 \code{"package stats"}. It is empty when \code{\link[=cached]{cached()}} would load the value. When
 there is nothing to compare with it is \code{"no saved file"} or
-\code{"the saved file cannot be read"}.
+\code{"the saved file cannot be read"}. A message says it when every part
+changed and that can be due to another version of the rlang package.
 }
 \description{
 \code{cached_changed()} compares a step with its saved value, in the same way as

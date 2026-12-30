@@ -16,7 +16,8 @@
 #'   the message of [cached()], such as `"x"`, `"the code"` or
 #'   `"package stats"`. It is empty when [cached()] would load the value. When
 #'   there is nothing to compare with it is `"no saved file"` or
-#'   `"the saved file cannot be read"`.
+#'   `"the saved file cannot be read"`. A message says it when every part
+#'   changed and that can be due to another version of the rlang package.
 #' @family caching
 #' @export
 #' @examples
@@ -55,5 +56,10 @@ cached_changed <- function(
   }
   env <- parent.frame()
   fingerprint <- cache_fingerprint(code, env, skip, follow, extra, seed)
-  cache_changed_since(saved, fingerprint)
+  changed <- cache_changed_since(saved, fingerprint)
+  note <- if (length(changed) > 0) cache_rlang_note(saved, fingerprint)
+  if (!is.null(note)) {
+    cli::cli_inform(c(i = "{note}"))
+  }
+  changed
 }

@@ -81,8 +81,10 @@ such as \code{summary.myclass}) and their S4 methods (from
 \item the versions of the packages whose functions it uses, and for a
 package installed from GitHub its commit;
 \item the random number generator kind, the \code{mc.cores} option and the R
-version (major and minor: a patch update such as 4.6.1 to 4.6.2 keeps
-the saved values);
+version (major and minor: after a small update, such as 4.6.1 to 4.6.2,
+the saved value is loaded, and a message says with which R it was
+computed). To run a step again after every update of R, use
+\code{extra = getRversion()};
 \item \code{seed}, or the random number state if there is no \code{seed} and the code does
 not call \code{\link[=set.seed]{set.seed()}};
 \item \code{extra}: anything else, such as \code{\link[tools:md5sum]{tools::md5sum()}} of an input file.
@@ -129,10 +131,11 @@ an edit without a new version, or a package that such a function uses,
 goes unnoticed. Name the package in \code{follow} to look inside it. Its
 functions, their S3 and S4 methods and the variables they use then
 count as well as its version; of the other packages they use, the
-versions count. Compiled code, and plain environments in which a package
-keeps its state, count by the version of the package only.
+versions count. Compiled code, and what a package keeps while it is used,
+such as a counter, count by the version of the package only.
 \item An update of the rlang package from before 1.3.0 to 1.3.0 or newer changes
-how values are compared, so every step runs again, once.
+how values are compared, so every step runs again, once. A message says so
+when this can be the reason.
 \item S3 methods only registered with \code{\link[=registerS3method]{registerS3method()}}, and not
 defined as \code{generic.class} in the calling environment or the global
 environment, are not followed.
