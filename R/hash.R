@@ -11,31 +11,24 @@ cache_function_hash <- function(functions) {
 # rlang::hash() of an environment depends on its address, which changes
 # with every session and not with its content. Hash a copy in which each
 # environment is replaced by its content. `seen` is the one of
-# cache_dependencies(), for the names to skip.
-cache_hash <- function(value, seen = NULL) {
-  visited <- new.env()
+# cache_dependencies(), for the names to skip. `visited` is filled on the way:
+# see cache_content().
+cache_hash <- function(value, seen = NULL, visited = new.env()) {
   visited$seen <- seen
   rlang::hash(cache_content(value, visited))
 }
 
 # The value with its environments (also inside lists, attributes and function
 # environments) replaced by their content. `visited` holds the environments, and
-# the variables around functions, met so far. A value without any stays as it
+# the variables around functions, met so far, and the `packages` that functions
+# use. A value without any stays as it
 # is, so keys saved earlier stay valid.
 cache_content <- function(value, visited) {
   if (is.environment(value)) {
     return(cache_environment_content(value, visited))
   }
   if (is.function(value)) {
-    package <- cache_function_package(value)
-    home <- if (is.null(package)) {
-      cache_content(environment(value), visited)
-    } else {
-      paste("package", package)
-    }
-    names <- if (is.null(package)) cache_find_names(value)[[1]]$names
-    around <- cache_around_content(names, environment(value), visited)
-    return(c(list(deparse(value), home), around))
+    return(cache_function_content(value, visited))
   }
   if (typeof(value) == "externalptr") {
     # What a pointer points to cannot be read, so it counts as changed in every
@@ -48,8 +41,17 @@ cache_content <- function(value, visited) {
   around <- NULL
   made_in <- attrs[[".Environment"]]
   if (inherits(value, "formula") && is.environment(made_in)) {
-    names <- unique(all.names(value))
-    around <- cache_around_content(names, made_in, visited, formula = TRUE)
+    code <- value
+    attributes(code) <- NULL # a quosure of rlang is a formula with a class
+    search <- cache_name_uses(
+      unique(all.names(code)),
+      called = cache_called_names(code),
+      values = all.vars(code)
+    )
+    search$env <- made_in
+    packages <- cache_direct_packages(value, search, visited$seen)
+    visited$packages <- union(visited$packages, packages)
+    around <- cache_around_content(search, visited, formula = TRUE)
   }
   if (is.list(value) || is.pairlist(value)) {
     value <- lapply(unclass(value), cache_content, visited = visited)
@@ -77,14 +79,13 @@ cache_content <- function(value, visited) {
 # What is in the global environment counts too, but not for code of a package:
 # there it would be found by accident. For a formula only functions count: its
 # other names are mostly columns, which a variable can share its name with.
-cache_around_content <- function(names, env, visited, formula = FALSE) {
-  if (length(names) == 0) {
-    return(NULL)
-  }
+cache_around_content <- function(search, visited, formula = FALSE) {
+  env <- search$env
   in_package <- isNamespace(topenv(env))
   content <- list()
-  for (name in names) {
-    home <- cache_find_home(name, env)
+  for (i in seq_along(search$names)) {
+    name <- search$names[[i]]
+    home <- cache_find_home(name, env, search$uses[[i]])
     if (is.null(home) || isTRUE(visited$seen[[name]])) {
       next
     }
@@ -95,17 +96,35 @@ cache_around_content <- function(names, env, visited, formula = FALSE) {
     } else if (identical(home, env) || nzchar(environmentName(home))) {
       next
     }
+    # a variable with this name, and here the function further out
+    label <- if (name %in% names(content)) paste(name, "(function)") else name
     # functions can find each other this way, so each variable is taken once
     variable <- list(name, home)
     visit <- which(vapply(visited$variables, identical, NA, variable))
     if (length(visit) > 0) {
-      content[[name]] <- paste("variable seen", visit)
+      content[[label]] <- paste("variable seen", visit)
     } else {
       visited$variables <- c(visited$variables, list(variable))
-      content[[name]] <- cache_content(cache_get(name, home), visited)
+      content[[label]] <- cache_content(cache_get(name, home), visited)
     }
   }
   if (length(content) > 0) list(content)
+}
+
+# The code of a function, with its package or the content of the environment it
+# was made in, and what it uses from further out
+cache_function_content <- function(fn, visited) {
+  package <- cache_function_package(fn)
+  if (!is.null(package)) {
+    visited$packages <- union(visited$packages, package)
+    return(list(deparse(fn), paste("package", package)))
+  }
+  env <- environment(fn)
+  home <- cache_content(env, visited)
+  search <- cache_find_names(fn)[[1]]
+  packages <- cache_direct_packages(fn, search, visited$seen)
+  visited$packages <- union(visited$packages, packages)
+  c(list(deparse(fn), home), cache_around_content(search, visited))
 }
 
 # A named environment (global, package, namespace) as its name, another one as

@@ -183,6 +183,145 @@ test_that("closures with the same code count by their own variables", {
   expect_equal(cache_changed(key, fake_key(code)), "n (add_ten)")
 })
 
+test_that("a variable with the name of a function that is called", {
+  # what changes when the variable does, and when the function does
+  changes <- function(code) {
+    local_global(cached_f = script(function(x) x + 1))
+    in_front <- function(value) {
+      home <- new.env(parent = globalenv())
+      home$cached_f <- value
+      fake_key(code, home)
+    }
+    key <- in_front(1)
+    variable <- cache_changed(key, in_front(2))
+    local_global(cached_f = script(function(x) x + 2))
+    list(variable = variable, fn = cache_changed(key, in_front(1)))
+  }
+  second <- "cached_f (the code)"
+
+  called <- changes(quote(cached_f(3)))
+  expect_equal(called$variable, character())
+  expect_equal(called$fn, "cached_f")
+  both <- changes(quote(cached_f(cached_f)))
+  expect_equal(both$variable, "cached_f")
+  expect_equal(both$fn, second)
+  # not called here, but lapply() and do.call() look for a function
+  by_name <- changes(quote(lapply(1, cached_f)))
+  expect_equal(by_name$variable, "cached_f")
+  expect_equal(by_name$fn, second)
+  by_string <- changes(quote(do.call("cached_f", list(3))))
+  expect_equal(by_string$variable, "cached_f")
+  expect_equal(by_string$fn, second)
+})
+
+test_that("a variable with the name of a package function that is called", {
+  median <- 1
+  called <- quote(median(3))
+  key <- fake_key(called)
+  expect_true("package stats" %in% names(key))
+  median <- 2
+  expect_identical(fake_key(called), key)
+  for (code in expression(median(median), do.call("median", list(3)))) {
+    expect_true(all(c("median", "package stats") %in% names(fake_key(code))))
+  }
+  # so for a function in a list, and a formula
+  home <- list2env(list(median = 1), parent = globalenv())
+  in_list <- list(eval(quote(function(x) median(x)), home))
+  model <- eval(quote(y ~ median(median)), home)
+  expect_true("package stats" %in% names(fake_key(quote(in_list))))
+  expect_true("package stats" %in% names(fake_key(quote(model))))
+  # used as a value, a package function with that name is there by accident
+  expect_false("package stats" %in% names(fake_key(quote(median + 1))))
+  # as before without the variable
+  rm(median)
+  expect_identical(fake_key(called), key)
+})
+
+test_that("a function counts when the code gives its result the same name", {
+  local_global(
+    cached_f = script(function(x) x + 1),
+    cached_g = script(function() {
+      cached_f <- cached_f(1)
+      cached_f
+    })
+  )
+  codes <- list(
+    arrow = quote(cached_f <- cached_f(1)),
+    # as text: Air would make it an arrow
+    equals = str2lang("{ cached_f = cached_f(1) }"),
+    loop = quote(
+      for (cached_f in 1:2) {
+        cached_f(1)
+      }
+    ),
+    part = quote({
+      cached_f <- list()
+      cached_f$a <- cached_f(1)
+    }),
+    in_a_function = quote(cached_g()),
+    inside = quote(sapply(1, function(i) cached_f <- cached_f(i)))
+  )
+  in_list <- list(script(function() cached_f <- cached_f(1)))
+  before <- lapply(codes, fake_key, env = globalenv())
+  list_before <- fake_key(quote(in_list))
+  local_global(cached_f = script(function(x) x + 2))
+  for (kind in names(codes)) {
+    changed <- cache_changed(
+      before[[kind]],
+      fake_key(codes[[kind]], globalenv())
+    )
+    expect_equal(changed, "cached_f", label = kind)
+  }
+  expect_equal(cache_changed(list_before, fake_key(quote(in_list))), "in_list")
+})
+
+test_that("a function made in the code is not one from outside", {
+  local_global(cached_f = script(function(x) x + 1))
+  codes <- expression(
+    {
+      cached_f <- function(x) x
+      cached_f(1)
+    },
+    (function(cached_f) cached_f(1))(sum)
+  )
+  for (code in codes) {
+    expect_false("cached_f" %in% names(fake_key(code, globalenv())))
+  }
+})
+
+test_that("a variable with the name of an S3 method does not count", {
+  print.cached_x <- 1
+  key <- fake_key(quote(print(3)))
+  print.cached_x <- 2
+  expect_identical(fake_key(quote(print(3))), key)
+  used <- fake_key(quote(print(print.cached_x)))
+  expect_true("print.cached_x" %in% names(used))
+  # only R's own lookup of methods skips it: a function does count
+  print.cached_x <- function(x, ...) 1
+  expect_equal(cache_changed(key, fake_key(quote(print(3)))), "print.cached_x")
+})
+
+test_that("functions in a list look for a function too", {
+  local_global(cached_f = 1, cached_g = script(function(x) x + 1))
+  calls <- list(script(function(x) cached_f(cached_g(x))))
+  key <- fake_key(quote(calls))
+  local_global(cached_f = 2)
+  expect_identical(fake_key(quote(calls)), key)
+  # a variable in front of the function
+  home <- list2env(list(cached_g = 1), parent = globalenv())
+  shadowed <- list(eval(quote(function(x) cached_g(x)), home))
+  key <- fake_key(quote(shadowed))
+  local_global(cached_g = script(function(x) x + 2))
+  expect_equal(cache_changed(key, fake_key(quote(shadowed))), "shadowed")
+  # and a formula
+  local_global(cached_f = script(function(x) x + 1))
+  home <- list2env(list(cached_f = 1), parent = globalenv())
+  model <- eval(quote(y ~ cached_f(x)), home)
+  key <- fake_key(quote(model))
+  local_global(cached_f = script(function(x) x + 2))
+  expect_equal(cache_changed(key, fake_key(quote(model))), "model")
+})
+
 test_that("functions named by a string count, other strings do not", {
   step <- function() 1
   label <- "a variable"
@@ -319,6 +458,50 @@ test_that("a package counts by its version, and its commit if it has one", {
   expect_equal(cache_package_version("cachedfake"), "1.0")
   fake_package("Version: 1.0", "RemoteSha: abc")
   expect_equal(cache_package_version("cachedfake"), "1.0 abc")
+})
+
+test_that("the packages that a function in a value uses count", {
+  packages <- function(value, ...) {
+    parts <- names(fake_key(quote(value), environment(), ...))
+    sub("package ", "", grep("^package ", parts, value = TRUE))
+  }
+  expect_equal(packages(list(1, "stats::sd")), character())
+  local_global(cached_helper = script(function(x) tools::toTitleCase(x)))
+  used <- list(
+    with_colons = script(function(x) tools::toTitleCase(x)),
+    through_a_function = script(function(x) cached_helper(x)),
+    by_its_name = script(function(x) do.call("cached_helper", list(x))),
+    itself = tools::toTitleCase,
+    formula = script(y ~ tools::toTitleCase(x)),
+    # made by a function of the package: its other packages do not count
+    made_there = eval(
+      quote(function(x) stats::sd(x)),
+      new.env(parent = asNamespace("tools"))
+    )
+  )
+  for (kind in names(used)) {
+    found <- packages(list(used[[kind]]))
+    expect_true("tools" %in% found, label = kind)
+    expect_false("stats" %in% found, label = kind)
+  }
+  # reading an active binding would run its code
+  home <- new.env(parent = globalenv())
+  makeActiveBinding("n", function() stop("this must not run"), home)
+  expect_no_error(packages(list(eval(quote(function() n), home))))
+  # attached packages, and also in extra
+  attached <- script(function(x) median(x))
+  expect_setequal(packages(list(attached)), "stats")
+  expect_setequal(packages(1, extra = list(attached)), "stats")
+  expect_equal(packages(list(attached), skip = "median"), character())
+})
+
+test_that("a new version of a package that a function in a list uses counts", {
+  local_test_packages()
+  functions <- list(a = script(function(x) cachedinner::other(x)))
+  key <- fake_key(quote(functions$a(1)))
+  local_mocked_bindings(cache_package_version = function(package) "2.0")
+  changed <- cache_changed(key, fake_key(quote(functions$a(1))))
+  expect_setequal(changed, c("package base", "package cachedinner"))
 })
 
 test_that("follow looks inside the named packages, and no further", {

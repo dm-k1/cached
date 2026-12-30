@@ -52,11 +52,11 @@
 #'   count as variables if a variable with that name exists. Leave them out
 #'   with `skip`.
 #' * A function inside a list or an object counts by its code, by the
-#'   variables and functions it uses, and by the environment it was made in. A
-#'   package that only such a function uses is not followed: name its version
-#'   in `extra`, as in `extra = packageVersion("stats")`.
-#' * A formula counts by its code, by the functions it uses, and by the
-#'   environment it was made in. The other names in it are mostly columns, so a
+#'   variables and functions it uses, by the versions of the packages it uses,
+#'   and by the environment it was made in. `follow` does not look inside those
+#'   packages.
+#' * A formula counts by its code, by the functions it uses and the versions of
+#'   their packages, and by the environment it was made in. The other names in it are mostly columns, so a
 #'   variable in the global environment does not count: use `extra`.
 #' * Environments, such as R6 and reference class objects, count by their
 #'   content: changing a field reruns the step.

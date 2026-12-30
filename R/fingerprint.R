@@ -38,12 +38,12 @@ cache_fingerprint <- function(
   }
   parts <- c(parts, cache_dependencies(wrapper, seen, follow = follow))
   if (uses_dots) {
-    dots <- cache_name_parts("...", env, seen, "the code", follow)
+    dots <- cache_name_parts("...", "value", env, seen, "the code", follow)
     parts <- c(parts, dots)
   }
-  parts <- cache_unique_parts(parts)
-  parts$extra <- cache_hash(extra, seen)
-  parts
+  extra <- cache_value_parts("extra", extra, seen)
+  parts <- cache_unique_parts(c(parts, extra[-1]))
+  c(parts, extra[1])
 }
 
 # The name of the part for a variable or function: its own name, unless a part
@@ -119,8 +119,10 @@ cache_dependencies <- function(fn, seen, owner = "the code", follow = NULL) {
     parts <- c(parts, cache_package_part(package, seen))
   }
   for (search in cache_find_names(fn, follow)) {
-    for (name in search$names) {
-      found <- cache_name_parts(name, search$env, seen, owner, follow)
+    for (i in seq_along(search$names)) {
+      name <- search$names[[i]]
+      use <- search$uses[[i]]
+      found <- cache_name_parts(name, use, search$env, seen, owner, follow)
       parts <- c(parts, found)
     }
   }
@@ -128,7 +130,8 @@ cache_dependencies <- function(fn, seen, owner = "the code", follow = NULL) {
 }
 
 # The names a function uses, and the environment to look them up from: a list
-# with `names` and `env` for each place to search. Besides the names in the code
+# with `names`, their `uses` and `env` for each place to search: see
+# cache_name_uses(). Besides the names in the code
 # these are strings that name a function (as in do.call("f")) and S3 methods of
 # the functions called, also of those called with ::. Names in the packages to
 # follow are looked up from inside the package, so internal functions and
@@ -136,8 +139,10 @@ cache_dependencies <- function(fn, seen, owner = "the code", follow = NULL) {
 cache_find_names <- function(fn, follow = NULL) {
   env <- environment(fn)
   code <- cache_code(fn)
-  globals <- cache_sort(codetools::findGlobals(fn))
-  names <- c(globals, cache_function_strings(code, env))
+  globals <- codetools::findGlobals(fn, merge = FALSE)
+  strings <- cache_function_strings(code, env)
+  hidden <- cache_hidden_calls(body(fn))
+  names <- c(cache_sort(unique(c(unlist(globals), hidden))), strings)
   if (cache_is_followed(env, follow)) {
     names <- setdiff(names, cache_changed_names(body(fn)))
   }
@@ -148,7 +153,12 @@ cache_find_names <- function(fn, follow = NULL) {
     # a variable named like one should not count
     cache_s3_methods(qualified, env, mode = "function")
   )
-  searches <- list(list(names = unique(c(names, methods)), env = env))
+  search <- cache_name_uses(
+    unique(c(names, methods)),
+    called = c(globals$functions, hidden, strings),
+    values = c(globals$variables, strings)
+  )
+  searches <- list(c(search, list(env = env)))
   if (length(follow) == 0) {
     return(searches)
   }
@@ -169,7 +179,25 @@ cache_find_names <- function(fn, follow = NULL) {
       env = namespace
     )
   })
-  c(searches, list(global), inside)
+  others <- lapply(c(list(global), inside), function(search) {
+    c(search, list(uses = rep("value", length(search$names))))
+  })
+  c(searches, others)
+}
+
+# How each name is looked up, as R does: "value" is the first thing with that
+# name, and "call" the first function, past variables that are none. A name that
+# is used in both ways is there twice. So is a name that is only a value: with
+# lapply(x, f) a function further out is found too. That is "passed", for which
+# only functions of the user count: one of a package has that name by accident.
+cache_name_uses <- function(names, called, values) {
+  uses <- lapply(names, function(name) {
+    if (!name %in% values) {
+      return("call")
+    }
+    c("value", if (name %in% called) "call" else "passed")
+  })
+  list(names = rep(names, lengths(uses)), uses = as.character(unlist(uses)))
 }
 
 # The parts for one name looked up from env, with the parts of what it uses if
@@ -178,13 +206,13 @@ cache_find_names <- function(fn, follow = NULL) {
 # found in: two closures with the same code each count by their own variables,
 # the second as "name (function)". A name that is not found (e.g. a column name
 # in subset()) has no parts.
-cache_name_parts <- function(name, env, seen, owner, follow) {
+cache_name_parts <- function(name, use, env, seen, owner, follow) {
   homes <- seen[[name]]
   if (isTRUE(homes)) {
     return(list())
   }
-  object <- cache_find_object(name, env, follow)
-  if (is.null(object)) {
+  object <- cache_find_object(name, env, follow, use)
+  if (is.null(object) || (use == "passed" && !is.null(object$package))) {
     return(list())
   }
   value <- object$value
@@ -221,17 +249,50 @@ cache_name_parts <- function(name, env, seen, owner, follow) {
     parts[[label]] <- cache_function_hash(c(list(value), methods))
     parts <- c(parts, cache_dependencies(value, seen, label, follow))
   } else {
-    parts[[label]] <- cache_hash(value, seen)
+    parts <- c(parts, cache_value_parts(label, value, seen))
   }
   parts
+}
+
+# The parts for a value that is not a function itself: its hash, and the
+# versions of the packages that the functions inside it use
+cache_value_parts <- function(label, value, seen) {
+  visited <- new.env()
+  parts <- stats::setNames(list(cache_hash(value, seen, visited)), label)
+  for (package in cache_sort(visited$packages)) {
+    parts <- c(parts, cache_package_part(package, seen))
+  }
+  parts
+}
+
+# The packages that a function or formula uses itself: named with ::, or the
+# home of a function it calls. What a function of a package uses in turn does
+# not count, so for a function made in a package it is only that package.
+cache_direct_packages <- function(value, search, seen) {
+  env <- search$env
+  top <- topenv(env)
+  if (isNamespace(top)) {
+    return(getNamespaceName(top))
+  }
+  found <- Map(search$names, search$uses, f = function(name, use) {
+    if (use == "passed" || isTRUE(seen[[name]])) {
+      return(NULL)
+    }
+    home <- cache_find_home(name, env, use)
+    # an active binding runs code when it is read
+    if (!is.null(home) && !bindingIsActive(name, home)) {
+      cache_function_package(cache_get(name, home))
+    }
+  })
+  unique(c(cache_used_packages(cache_code(value)), unlist(found)))
 }
 
 # What a name stands for, seen from env; NULL if it is not found. Gives its
 # `value`, its `home` (the environment it is in), the `package` it comes from
 # (NULL if none), whether that package is `followed`, whether its home is
 # `inside` a followed package, and whether it is in one or in a function there.
-cache_find_object <- function(name, env, follow) {
-  home <- cache_find_home(name, env)
+cache_find_object <- function(name, env, follow, use = "value") {
+  home <- cache_find_home(name, env, use)
   if (is.null(home)) {
     return(NULL)
   }
@@ -291,6 +352,41 @@ cache_changed_names <- function(code) {
   c(found, unlist(lapply(as.list(code), cache_changed_names)))
 }
 
+# The names that are called in code and also get a value there, as in
+# fit <- fit(data). codetools takes these for a variable of the code itself, so
+# it does not give the function. Not when the value is a function made there.
+cache_hidden_calls <- function(code) {
+  intersect(cache_called_names(code), cache_assigned_names(code))
+}
+
+# The names that get a value in code, other than a function made on the spot
+cache_assigned_names <- function(code) {
+  if (!is.call(code)) {
+    return(character())
+  }
+  found <- character()
+  what <- if (is.name(code[[1]])) as.character(code[[1]]) else ""
+  if (what == "for") {
+    found <- as.character(code[[2]])
+  } else if (what %in% c("<-", "=") && length(code) == 3) {
+    value <- code[[3]]
+    is_made <- is.call(value) && identical(value[[1]], as.name("function"))
+    if (!is_made && !is.call(code[[2]])) {
+      found <- as.character(code[[2]])
+    }
+  }
+  unique(c(found, unlist(lapply(as.list(code), cache_assigned_names))))
+}
+
+# The names that are called as a function in code
+cache_called_names <- function(code) {
+  if (!is.call(code)) {
+    return(character())
+  }
+  name <- if (is.name(code[[1]])) as.character(code[[1]])
+  unique(c(name, unlist(lapply(as.list(code), cache_called_names))))
+}
+
 # Is this no code of a package: a plain environment, where packages keep their
 # state, or a pointer to compiled code, which differs in every session?
 cache_is_state <- function(value) {
@@ -317,18 +413,30 @@ cache_package_version <- function(package) {
   if (is.na(commit)) version else paste(version, commit)
 }
 
-# The environment a name is bound in, seen from env; NULL if none. From a
+# The environment a name is bound in, seen from env; NULL if none. `use`: see
+# cache_name_uses(). From a
 # namespace, look only in the package, its imports and base: a name found
 # in the global environment or an attached package is there by accident.
-cache_find_home <- function(name, env) {
+cache_find_home <- function(name, env, use = "value") {
   last <- if (isNamespace(env)) globalenv() else emptyenv()
   while (!identical(env, last)) {
     if (exists(name, envir = env, inherits = FALSE)) {
-      return(env)
+      if (use == "value" || cache_is_function(name, env, use)) {
+        return(env)
+      }
     }
     env <- parent.env(env)
   }
   NULL
+}
+
+# Is a name in env a function? Reading an active binding runs its code, so only
+# for a name that is called, as R does then.
+cache_is_function <- function(name, env, use) {
+  if (use != "call" && bindingIsActive(name, env)) {
+    return(FALSE)
+  }
+  is.function(cache_get(name, env))
 }
 
 # The package a namespace imports a name from, base if none

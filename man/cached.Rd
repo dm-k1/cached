@@ -114,11 +114,11 @@ each other's file.
 count as variables if a variable with that name exists. Leave them out
 with \code{skip}.
 \item A function inside a list or an object counts by its code, by the
-variables and functions it uses, and by the environment it was made in. A
-package that only such a function uses is not followed: name its version
-in \code{extra}, as in \code{extra = packageVersion("stats")}.
-\item A formula counts by its code, by the functions it uses, and by the
-environment it was made in. The other names in it are mostly columns, so a
+variables and functions it uses, by the versions of the packages it uses,
+and by the environment it was made in. \code{follow} does not look inside those
+packages.
+\item A formula counts by its code, by the functions it uses and the versions of
+their packages, and by the environment it was made in. The other names in it are mostly columns, so a
 variable in the global environment does not count: use \code{extra}.
 \item Environments, such as R6 and reference class objects, count by their
 content: changing a field reruns the step.

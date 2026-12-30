@@ -144,10 +144,6 @@ inside a package, such as your own while you work on it, name it in
 `follow`, as in `follow = "mypackage"`: its functions then count by
 their code, and the packages they use by their versions.
 
-A package that is only used by a function inside a list does not count
-by its version. Name it in `extra`, as in
-`extra = packageVersion("stats")`.
-
 ## Keep the cache folder private
 
 A cache file can hold more than the value shows. A fitted model or a
