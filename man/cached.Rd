@@ -118,8 +118,9 @@ variables and functions it uses, by the versions of the packages it uses,
 and by the environment it was made in. \code{follow} does not look inside those
 packages.
 \item A formula counts by its code, by the functions it uses and the versions of
-their packages, and by the environment it was made in. The other names in it are mostly columns, so a
-variable in the global environment does not count: use \code{extra}.
+their packages, and by the environment it was made in. The other names in
+it are mostly columns, so a variable in the global environment does not
+count: use \code{extra}.
 \item Environments, such as R6 and reference class objects, count by their
 content: changing a field reruns the step.
 \item Options other than \code{mc.cores} (such as \code{digits} or \code{contrasts}) are

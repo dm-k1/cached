@@ -56,8 +56,9 @@
 #'   and by the environment it was made in. `follow` does not look inside those
 #'   packages.
 #' * A formula counts by its code, by the functions it uses and the versions of
-#'   their packages, and by the environment it was made in. The other names in it are mostly columns, so a
-#'   variable in the global environment does not count: use `extra`.
+#'   their packages, and by the environment it was made in. The other names in
+#'   it are mostly columns, so a variable in the global environment does not
+#'   count: use `extra`.
 #' * Environments, such as R6 and reference class objects, count by their
 #'   content: changing a field reruns the step.
 #' * Options other than `mc.cores` (such as `digits` or `contrasts`) are
@@ -344,8 +345,8 @@ cache_show <- function(name, saved) {
   cache_replay(saved$output, saved$conditions)
 }
 
-# A line that says with which other version of R a value was computed, or NULL if
-# it is the same one or not known. A small update does not run a step again.
+# A line that says with which other version of R a value was computed, or NULL
+# if it is the same one or not known. A small update does not run a step again.
 cache_r_note <- function(saved, now = as.character(getRversion())) {
   before <- saved$session$R.version
   if (is.null(before)) {
