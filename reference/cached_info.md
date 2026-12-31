@@ -64,7 +64,7 @@ cached("mean_x", mean(x), dir = dir)
 #> [1] 5.5
 info <- cached_info("mean_x", dir = dir)
 info$computed
-#> [1] "2026-12-30 13:38:38 UTC"
+#> [1] "2026-12-31 12:52:55 UTC"
 info$parts
 #> [1] "the code"            "settings"            "random number state"
 #> [4] "package base"        "x"                   "extra"              
@@ -93,7 +93,7 @@ info$session
 #> [1] stats     graphics  grDevices utils     datasets  methods   base     
 #> 
 #> other attached packages:
-#> [1] cached_0.3.0
+#> [1] cached_0.3.0.9000
 #> 
 #> loaded via a namespace (and not attached):
 #>  [1] jsonlite_2.1.0    compiler_4.6.2    xml2_1.6.0        jquerylib_0.1.4  

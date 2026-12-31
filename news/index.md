@@ -1,5 +1,9 @@
 # Changelog
 
+## cached (development version)
+
+- The help pages and the README are checked as British English.
+
 ## cached 0.3.0
 
 New:
